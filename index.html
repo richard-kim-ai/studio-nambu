@@ -366,7 +366,7 @@ for(const s of[-1,1])for(let i=0;i<5;i++)movingHead([s*2.6,H-.32,-1.6+i*.8]);
 
 /* ---------- PAR 6 ---------- */
 const pars=[];const parX=[-2.4,-1.6,-.8,.8,1.6,2.4];
-const parT=[[-2.9,.5,.4],[-2.9,.5,-1.2],[-1,.5,-1.9],[1,.5,-1.9],[2.9,.5,-1.2],[2.9,.5,.4]];
+const parT=[[-2.4,.5,.5],[-2.35,.5,-.9],[-1,.5,-1.5],[1,.5,-1.5],[2.35,.5,-.9],[2.4,.5,.5]]; // 독립형 벤치 좌석을 향해
 parX.forEach((x,i)=>{const g=new THREE.Group();g.position.set(x,H-.6,2.52);scene.add(g);
  const can=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.2,14),dark);can.geometry.rotateX(PI/2);g.add(can);
  const lm=new THREE.MeshBasicMaterial({color:0xffffff});const l=new THREE.Mesh(new THREE.CircleGeometry(.08,16),lm);l.position.z=.101;g.add(l);
