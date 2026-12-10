@@ -750,8 +750,11 @@ $('#panel').addEventListener('input',e=>{const i=e.target.closest('.pr input');i
  clearTimeout(draftT);draftT=setTimeout(()=>{try{localStorage.setItem('nambu-prices-draft',JSON.stringify(PRICE));}catch(_){}},400);});
 $('#psave').addEventListener('click',()=>{const doc=priceDoc(),txt=JSON.stringify(doc,null,2);
  try{localStorage.setItem('nambu-prices-saved',txt);localStorage.removeItem('nambu-prices-draft');}catch(_){}
- let dl=false;try{const b=new Blob([txt],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=`studio-nambu-금액-${doc.savedAt.replace(/[-: ]/g,'').slice(0,12)}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);dl=true;}catch(_){}
- $('#pstat').textContent=`최종 저장 ${doc.savedAt} · 합계 ${fmt(doc.total)}원`+(dl?' · 금액 파일을 내려받았습니다':'');});
+ const fn=`studio-nambu-금액-${doc.savedAt.replace(/[-: ]/g,'').slice(0,12)}.json`,base=`최종 저장 ${doc.savedAt} · 합계 ${fmt(doc.total)}원`;
+ $('#pstat').textContent=base;
+ if(DLs){DLs.save({filename:fn,data:txt}).then(()=>{$('#pstat').textContent=base+' · 금액 파일을 저장했습니다';}).catch(()=>{$('#pstat').textContent=base+' · 파일 저장은 취소됐고, 이 브라우저에는 저장됐습니다';});return;}
+ try{const bl=new Blob([txt],{type:'application/json'}),u=URL.createObjectURL(bl),el=document.createElement('a');el.href=u;el.download=fn;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);$('#pstat').textContent=base+' · 금액 파일을 내려받았습니다';}catch(_){}});
+let DLs=null;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DLs=d;}).catch(()=>{});}catch(_){}
 $('#pload').addEventListener('click',()=>$('#pfile').click());
 $('#pfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
  try{const doc=JSON.parse(await f.text());applyPrices(readDoc(doc),`불러옴: ${f.name}`+(doc.savedAt?` (저장 ${doc.savedAt})`:''));
