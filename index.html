@@ -441,7 +441,7 @@ const fogMat=new THREE.ShaderMaterial({uniforms:{uCol:{value:new THREE.Color(1,1
  fragmentShader:`uniform vec3 uCol;varying float vA,vS;float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
  void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.;if(d>1.)discard;
-  float w=n(q*4.+vS*17.)*.6+n(q*9.-vS*9.)*.4;float a=smoothstep(1.,.2,d)*(.55+.6*w)*vA;
+  float w=n(q*4.+vS*17.)*.6+n(q*9.-vS*9.)*.4;float a=clamp(smoothstep(1.,.2,d)*(.55+.6*w)*vA,0.,1.);
   gl_FragColor=vec4(uCol*(.85+.3*w),a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -615,7 +615,9 @@ function updateBroadcast(t,dt){
  if(++frameN%2)return;
  feeds.forEach(m=>m.visible=false);const prevFog=fogPts.visible;
  const list=[BCS.pgm,feedK];feedK=(feedK+1)%cams.length;
+ const sc0=fogMat.uniforms.uScale.value;fogMat.uniforms.uScale.value=RTH*.55;
  for(const i of list){renderer.setRenderTarget(cams[i].rt);renderer.render(scene,cams[i].vc);}
+ fogMat.uniforms.uScale.value=sc0;
  renderer.setRenderTarget(null);feeds.forEach(m=>m.visible=true);fogPts.visible=prevFog;}
 
 /* ---------- 색상 팔레트 ---------- */
@@ -687,14 +689,14 @@ function frame(){
    fp[i*3]=N.p.x;fp[i*3+1]=N.p.y;fp[i*3+2]=N.p.z;
    fv[i*3]=(N.d.x+jx*N.d.z)*sp;fv[i*3+1]=(.06+jy)*sp;fv[i*3+2]=(N.d.z-jx*N.d.x)*sp;
    fl[i]=fm[i]=11+Math.random()*6;}}
- for(let i=0;i<FN;i++){if(fl[i]<=0){fa[i]=0;continue;}fl[i]-=dt;const age=fm[i]-fl[i],life=fl[i]/fm[i];
+ for(let i=0;i<FN;i++){if(fl[i]<=0){fa[i]=0;continue;}fl[i]-=dt;if(fl[i]<=0){fa[i]=0;fp[i*3+1]=-50;continue;}const age=fm[i]-fl[i],life=Math.max(0,fl[i]/fm[i]);
   const drag=Math.exp(-1.15*dt);fv[i*3]*=drag;fv[i*3+2]*=drag;
   fv[i*3+1]=fv[i*3+1]*Math.exp(-2.2*dt)+(age<1.2?.02:-.035)*dt;
   fv[i*3]+=Math.sin(t*.7+fr[i]*30)*.03*dt;fv[i*3+2]+=Math.cos(t*.6+fr[i]*20)*.03*dt;
   for(let k=0;k<3;k++)fp[i*3+k]+=fv[i*3+k]*dt;
   if(fp[i*3+1]<.08){fp[i*3+1]=.08;fv[i*3+1]=0;}
   fs[i]=.14+Math.min(1,age/3)*(1.4+fr[i]*.9);
-  fa[i]=Math.min(1,age*3)*Math.pow(life,.8)*(.32+.14*fr[i])*S.on.fog;}
+  fa[i]=Math.min(1,age*3)*Math.pow(life,.8)*(.24+.1*fr[i])*S.on.fog;}
  fg.attributes.position.needsUpdate=fg.attributes.aSize.needsUpdate=fg.attributes.aAlpha.needsUpdate=true;
  pal(t*.12,tc);fogMat.uniforms.uCol.value.setRGB(.82,.84,.9).lerp(tc,.45).multiplyScalar(.55+.5*S.bright);
  fogMat.uniforms.uScale.value=renderer.domElement.height*.55;
