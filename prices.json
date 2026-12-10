@@ -1,0 +1,108 @@
+{
+  "project": "studio-nambu",
+  "savedAt": "견적서 기준",
+  "vat": "별도",
+  "items": {
+    "wall": {
+      "name": "벽면 LED (직선부)",
+      "qty": "1식",
+      "price": 48600000
+    },
+    "flex": {
+      "name": "플렉시블 LED (코너 라운딩)",
+      "qty": "1식",
+      "price": 12800000
+    },
+    "ceil": {
+      "name": "천정 LED",
+      "qty": "1식",
+      "price": 16800000
+    },
+    "floor": {
+      "name": "바닥 LED",
+      "qty": "1식",
+      "price": 21500000
+    },
+    "mh": {
+      "name": "무빙 헤드 빔스팟",
+      "qty": "18EA",
+      "price": 14400000
+    },
+    "par": {
+      "name": "PAR 라이트",
+      "qty": "6EA",
+      "price": 1020000
+    },
+    "bar": {
+      "name": "LED 바",
+      "qty": "4EA",
+      "price": 1000000
+    },
+    "cob": {
+      "name": "COB 페이스 라이트",
+      "qty": "12EA",
+      "price": 3600000
+    },
+    "dome": {
+      "name": "짐볼 라이트",
+      "qty": "6EA",
+      "price": 3600000
+    },
+    "panel": {
+      "name": "화이트 패널",
+      "qty": "12EA",
+      "price": 3360000
+    },
+    "haze": {
+      "name": "헤이저 머신",
+      "qty": "1EA",
+      "price": 657000
+    },
+    "fog": {
+      "name": "포그 머신",
+      "qty": "2EA",
+      "price": 625000
+    },
+    "cam": {
+      "name": "촬영 장비",
+      "qty": "8대",
+      "price": null
+    },
+    "tx": {
+      "name": "송출 장비",
+      "qty": "1식",
+      "price": null
+    },
+    "proc": {
+      "name": "LED 프로세서",
+      "qty": "2식",
+      "price": 13600000
+    },
+    "steel": {
+      "name": "영상판 철구조물",
+      "qty": "1식",
+      "price": 4800000
+    },
+    "cable": {
+      "name": "잡자재 · 케이블",
+      "qty": "1식",
+      "price": 2500000
+    },
+    "site": {
+      "name": "운송 · 현장 진행비",
+      "qty": "1식",
+      "price": 3800000
+    },
+    "labor": {
+      "name": "설치 인건비",
+      "qty": "28품",
+      "price": 8400000
+    },
+    "setup": {
+      "name": "시스템 셋팅",
+      "qty": "1식",
+      "price": 1800000
+    }
+  },
+  "total": 162862000
+}
