@@ -214,7 +214,9 @@ add(plane(D+LOB,H,wood(7,3)),[-HW,H/2,LOB/2],[0,PI/2,0]);
 add(plane(D+LOB,H,wood(7,3)),[HW,H/2,LOB/2],[0,-PI/2,0]);
 // 벤치: 현장 사진 구조 — 두꺼운 목재 등판+상단 캡, 돌출 좌판 판재, 안으로 들어간 받침, 구간별 크림 쿠션, 45° 코너, 계단형 끝판
 const cream=new THREE.MeshStandardMaterial({color:0xb3a892,roughness:.55});
-const benchWood=new THREE.MeshStandardMaterial({map:canvasTex(512,woodDraw,1.5,.6),color:0xd9b98a,roughness:.7});
+const veneer=(g,n)=>{g.fillStyle='#c08f58';g.fillRect(0,0,n,n);for(let y=0;y<n;y++){const v=Math.sin(y*.09+Math.sin(y*.013)*4)*10+(Math.random()-.5)*8;
+ g.fillStyle=v>0?`rgba(255,220,170,${v/80})`:`rgba(90,50,20,${-v/80})`;g.fillRect(0,y,n,1);}};
+const benchWood=new THREE.MeshStandardMaterial({map:canvasTex(512,veneer,1.2,.5),color:0xe3c59a,roughness:.6});
 const reveal=new THREE.MeshStandardMaterial({color:0x2a1d10,roughness:.9});
 const BE=.05,BC=.9,ZF=HD-.2;
 const BP=[[-HW+BE,ZF],[-HW+BE,-HD+BE+BC],[-HW+BE+BC,-HD+BE],[HW-BE-BC,-HD+BE],[HW-BE,-HD+BE+BC],[HW-BE,ZF]];
