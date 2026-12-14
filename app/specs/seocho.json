@@ -1,0 +1,45 @@
+{
+  "spec_version": 0,
+  "project": "studio-seocho",
+  "title": "서초 스튜디오 LED 볼륨",
+  "subtitle": "도면 6종(전체·바닥·전면·좌측·우측·천장)과 서초스튜디오 LED 견적서(2026-12-14) 기준",
+  "vat": "included",
+  "room": {
+    "width_mm": 8400,
+    "height_mm": 3600,
+    "lobby_depth_mm": 3100,
+    "back_gap_mm": 600,
+    "source": "assumed"
+  },
+  "led": [
+    { "id": "front", "kind": "wall", "wall": "back", "type": "SMD", "pitch_mm": 2.5,
+      "cabinet_mm": [640, 480], "cols": 11, "rows": 5,
+      "corner": { "type": "cabinet_45", "cols": 1 }, "source": "drawing" },
+    { "id": "left", "kind": "wall", "wall": "left", "type": "SMD", "pitch_mm": 2.5,
+      "cabinet_mm": [640, 480], "cols": 7, "rows": 5, "source": "drawing" },
+    { "id": "right", "kind": "wall", "wall": "right", "type": "SMD", "pitch_mm": 2.5,
+      "cabinet_mm": [640, 480], "cols": 7, "rows": 5, "source": "drawing" },
+    { "id": "ceil", "kind": "ceiling_strips", "type": "SMD", "pitch_mm": 2.5,
+      "cabinet_mm": [640, 480], "cols": 2, "rows": 7, "strips": 4,
+      "strip_pitch_mm": 1470, "above_wall_mm": 120, "source": "drawing",
+      "assumed": ["strip_pitch_mm", "above_wall_mm"] },
+    { "id": "floor", "kind": "floor", "type": "COVER", "pitch_mm": 2.5,
+      "cabinet_mm": [500, 500], "cols": 13, "rows": 9, "source": "drawing" }
+  ],
+  "quote": [
+    { "key": "front", "item": "전면 LED", "maps_to": "front", "unit": "EA", "unit_price": 624000 },
+    { "key": "left", "item": "좌측면 LED", "maps_to": "left", "unit": "EA", "unit_price": 624000 },
+    { "key": "right", "item": "우측면 LED", "maps_to": "right", "unit": "EA", "unit_price": 624000 },
+    { "key": "ceil", "item": "천장면 LED", "maps_to": "ceil", "unit": "EA", "unit_price": 624000 },
+    { "key": "floor", "item": "바닥면 LED", "maps_to": "floor", "unit": "EA", "unit_price": 974050 },
+    { "key": "mcu", "item": "메인 컨트롤 유닛", "qty": 2, "unit": "EA", "unit_price": 9000000,
+      "note": "운영 방식에 따라 추가될 수 있음" },
+    { "key": "install", "item": "전광판 설치 및 셋팅", "qty": 1, "unit": "식", "unit_price": 28560000,
+      "note": "설치 · 맵핑 · 캘리브레이션" },
+    { "key": "steel", "item": "구조물 제작 및 설치", "qty": 1, "unit": "식", "unit_price": 10560000,
+      "note": "벽 · 천장 · 바닥 구조물" },
+    { "key": "elec", "item": "전기 공사", "qty": 1, "unit": "식", "unit_price": null,
+      "note": "발주처 협의" }
+  ],
+  "source": { "plan": "1~6 도면.pdf", "quote": "서초스튜디오_LED_견적서.xlsx", "checked": true }
+}
