@@ -124,7 +124,8 @@ details ul{padding-left:18px;margin:8px 0}details li{margin:4px 0}
   </div>
 
   <div class="sec"><h2>장비 켜기 / 끄기 · 금액 수정</h2>
-   <div class="seg" style="margin-bottom:6px"><button id="allon">전체 켜기</button><button id="alloff">전체 끄기</button></div>
+   <div class="seg" style="margin-bottom:6px"><button id="allon">전체 켜기</button><button id="alloff">전체 끄기</button><button id="ledonly">LED만 보기</button></div>
+   <label class="chk"><input type="checkbox" id="hideoff" checked> 끈 장비는 화면에서 숨기기</label>
    <div id="eq"></div>
    <h2 style="margin-top:14px">LED 부대 항목 (견적서 6~9)</h2>
    <div id="eqx"></div>
@@ -145,6 +146,7 @@ details ul{padding-left:18px;margin:8px 0}details li{margin:4px 0}
     <li>바닥 LED 13×9 = 117개: 6,500 × 4,500mm, 볼륨 바닥 전체.</li>
     <li>벽·천장·바닥 영상은 전개 길이 16.0m 기준 좌표로 이어 붙여 모서리와 코너에서 끊기지 않게 송출합니다.</li>
     <li>층고 3,600mm, 스튜디오 폭 8,400mm, 오픈면 앞 촬영 공간 깊이 3,100mm는 시뮬레이션용 가정값입니다.</li>
+    <li>'LED만 보기'는 LED 5개 면만 켜고 조명·특수효과·트러스·촬영·송출 장비를 모두 끄고 숨깁니다. '끈 장비는 화면에서 숨기기'를 켜 두면 개별로 끈 장비도 화면에서 사라집니다.</li>
     <li>조명(무빙헤드 18, PAR 6, LED 바 4, COB 12, 짐볼 6, 화이트 패널 12), 헤이저·포그, 카메라 8대와 송출 장비는 견적 외 제안 옵션입니다. 볼륨 밖 트러스와 측면 파이프에 달아 천장 LED를 가리지 않게 배치했습니다.</li>
    </ul>
   </details>
@@ -336,7 +338,12 @@ const RL={front:[rect(FLAT,LH,[0,ly,-HD+.15],[0,ly,2])],
  floor:[rect(FLW,FLD,[0,.05,FLZ],[0,3,FLZ])]};
 const hemi=new THREE.HemisphereLight(0xcfd8ff,0x3a2a18,.25);scene.add(hemi);
 
+/* ---------- 장비별 3D 객체 묶음 (끄면 숨기기용) ---------- */
+const PARTS={};let _sk=null,_si=0;
+function sec(k){if(_sk)(PARTS[_sk]=PARTS[_sk]||[]).push(...scene.children.slice(_si));_sk=k;_si=scene.children.length;}
+
 /* ---------- 트러스 ---------- */
+sec('rig');
 function truss(len,pos,axis){const g=new THREE.Group();const s=.29;
  for(const a of[-1,1])for(const b of[-1,1]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,len,6),steel);c.rotation.z=PI/2;c.position.set(0,a*s/2,b*s/2);g.add(c);}
  const pts=[];for(let x=-len/2;x<len/2;x+=s)for(const b of[-1,1]){pts.push(x,-s/2,b*s/2,x+s,s/2,b*s/2);}
@@ -347,6 +354,7 @@ truss(W-.4,[0,H-.3,HD+.55]);truss(W-.4,[0,H-.3,HD+1.45]);truss(W-.4,[0,H-.3,C45/
 for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,D-.6,8),steel);p.rotation.x=PI/2;add(p,[s*3.7,H-.12,0]);}
 
 /* ---------- 무빙 헤드 18 ---------- */
+sec('mh');
 const beamVS=`varying vec2 vUv;varying vec3 vN,vV;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
 const beamFS=`uniform vec3 uCol;uniform float uHaze;varying vec2 vUv;varying vec3 vN,vV;void main(){float f=pow(abs(dot(vN,vV)),1.6);
  float a=uHaze*(.15+.85*vUv.y)*f;gl_FragColor=vec4(uCol*a,1.);
@@ -375,6 +383,7 @@ for(let i=0;i<8;i++)movingHead([-2.8+i*.8,H-.62,HD+.48]);
 for(const s of[-1,1])for(let i=0;i<5;i++)movingHead([s*3.7,H-.32,-1.6+i*.8]);
 
 /* ---------- PAR 6 ---------- */
+sec('par');
 const pars=[];const parX=[-2.4,-1.6,-.8,.8,1.6,2.4];
 const parT=[[-2.2,1,.8],[-2.6,1,-.8],[-1,1,-1.6],[1,1,-1.6],[2.6,1,-.8],[2.2,1,.8]]; // 볼륨 안 연기 구역을 향해
 parX.forEach((x,i)=>{const g=new THREE.Group();g.position.set(x,H-.6,HD+.62);scene.add(g);
@@ -385,6 +394,7 @@ parX.forEach((x,i)=>{const g=new THREE.Group();g.position.set(x,H-.6,HD+.62);sce
  pars.push({lm,sp});});
 
 /* ---------- COB 12 (로비 트러스) ---------- */
+sec('cob');
 const cobM=new THREE.MeshBasicMaterial({color:0xfff2dc});
 for(let i=0;i<12;i++){const x=-2.75+i*.5;const g=new THREE.Group();g.position.set(x,H-.62,HD+1.45);scene.add(g);
  g.add(box(.26,.26,.16,dark));const f=new THREE.Mesh(new THREE.CircleGeometry(.1,20),cobM);f.position.z=.081;g.add(f);
@@ -392,12 +402,14 @@ for(let i=0;i<12;i++){const x=-2.75+i*.5;const g=new THREE.Group();g.position.se
 const cobL=[-1.6,1.6].map(x=>{const s=new THREE.SpotLight(0xfff1e0,0,0,.75,.85,2);s.position.set(x,H-.65,HD+1.35);s.target.position.set(x*.3,.7,-.8);scene.add(s,s.target);return s;});
 
 /* ---------- 짐볼 6 ---------- */
+sec('dome');
 const domeM=new THREE.MeshBasicMaterial({color:0xffe6bd});
 for(let i=0;i<6;i++){const x=-2.5+i;add(new THREE.Mesh(new THREE.CylinderGeometry(.005,.005,.45,4),steel),[x,H-.22,HD+1.0]);
  add(new THREE.Mesh(new THREE.SphereGeometry(.2,24,16),domeM),[x,H-.62,HD+1.0]);}
 const domeL=[-2,0,2].map(x=>{const p=new THREE.PointLight(0xffe2b8,0,7,2);p.position.set(x,H-.85,HD+1.0);scene.add(p);return p;});
 
 /* ---------- 화이트 패널 12 ---------- */
+sec('panel');
 const panM=new THREE.MeshBasicMaterial({color:0xf2f7ff});
 const panL=[];
 for(const s of[-1,1]){for(let c=0;c<3;c++){const x=s*(1.55+c*.55),z=HD+.7+c*.12;
@@ -408,13 +420,16 @@ for(const s of[-1,1]){for(let c=0;c<3;c++){const x=s*(1.55+c*.55),z=HD+.7+c*.12;
  const r=new THREE.RectAreaLight(0xf4f8ff,0,1.6,1.1);r.position.set(s*2.1,1.35,HD+.65);r.lookAt(0,1.1,-.4);scene.add(r);panL.push(r);}
 
 /* ---------- LED 바 4 ---------- */
+sec('bar');
 const barSeg=[];
 for(let b=0;b<4;b++){const g=new THREE.Group();g.position.set(-1.5+b,.05,HD+.18);g.rotation.x=-.5;scene.add(g);
  g.add(box(1,.06,.08,dark));
  for(let j=0;j<16;j++){const m=new THREE.MeshBasicMaterial({color:0xffffff});const s=box(.055,.02,.05,m);s.position.set(-.47+j*.0625,.035,0);g.add(s);barSeg.push({m,k:b*16+j});}}
 
 /* ---------- 헤이저 · 포그 ---------- */
+sec('haze');
 add(box(.4,.3,.3,dark),[3.4,.15,ZF-.5]);
+sec('fog');
 // 포그 머신 2대: 볼륨 오픈면 양 끝에서 볼륨 중앙·뒤쪽으로 분사
 const NOZ=[],nozM=[],GFL=[];
 for(const sd of[-1,1]){const pos=new V(sd*3.0,0,HD+.35),tgv=new V(sd*.2,0,-1.3),d=tgv.clone().sub(pos).normalize();
@@ -455,6 +470,7 @@ const gfMat=new THREE.ShaderMaterial({uniforms:gfU,transparent:true,depthWrite:f
  }`});
 for(const [y,k] of[[.05,1],[.22,.6],[.42,.3]]){const m=plane(6.8,D+.8,gfMat.clone());m.material.uniforms={uDen:{value:0},uT:gfU.uT,uCol:gfU.uCol,_k:k};m.rotation.x=-PI/2;m.position.set(0,y,.2);m.renderOrder=4;scene.add(m);GFL.push(m);}
 
+sec(null);
 /* ---------- 촬영 · 송출 장비 (로비) — 카메라 8대, 실시간 피드 ---------- */
 const BG=new THREE.Group();scene.add(BG);const CG=new THREE.Group(),TG=new THREE.Group();BG.add(CG,TG);let BGc=CG; // CG 촬영, TG 송출
 const BCS={pgm:0,pvw:1,auto:true,next:5};
@@ -712,7 +728,15 @@ slide('br',v=>S.bright=v);slide('hz',v=>S.haze=v);slide('hl',v=>S.house=v);
 $('#fogb').addEventListener('click',()=>{if(S.on.fog)fogQ=Math.max(fogQ,0)+4;});
 $('#fauto').addEventListener('change',e=>{fogAuto=e.target.checked;fogNext=0;});
 function setOn(k,v){S.on[k]=v?1:0;const b=document.querySelector(`.tg[data-k="${k}"]`);if(b)b.setAttribute('aria-pressed',!!v);
- if(k==='fog')$('#fogb').disabled=!v;if(k==='cam')CG.visible=!!v;if(k==='tx')TG.visible=!!v;}
+ if(k==='fog')$('#fogb').disabled=!v;applyVis();}
+// 끈 장비 숨기기: 꺼진 조명·특수효과·촬영·송출 장비의 3D 객체를 화면에서 뺌 (조명이 모두 꺼지면 트러스도)
+const LIGHTK=['mh','par','bar','cob','dome','panel'],LEDK=['front','left','right','ceil','floor'];
+mhs.forEach(m=>{m.beam.userData.dyn=m.spot.userData.dyn=1;});GFL.forEach(m=>m.userData.dyn=1);
+function applyVis(){const hide=$('#hideoff').checked,show=k=>!hide||!!S.on[k];
+ for(const k in PARTS){const v=k==='rig'?(!hide||LIGHTK.some(x=>S.on[x])):show(k);PARTS[k].forEach(o=>{if(!v)o.visible=false;else if(!o.userData.dyn)o.visible=true;});}
+ CG.visible=show('cam')&&!!S.on.cam;TG.visible=show('tx')&&!!S.on.tx;}
+$('#hideoff').addEventListener('change',applyVis);
+$('#ledonly').addEventListener('click',()=>{EQ.forEach(e=>setOn(e.k,LEDK.includes(e.k)?1:0));$('#hideoff').checked=true;applyVis();});
 $('#eq').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b||!b.dataset.k)return;setOn(b.dataset.k,!S.on[b.dataset.k]);});
 $('#allon').addEventListener('click',()=>EQ.forEach(e=>setOn(e.k,1)));
 $('#alloff').addEventListener('click',()=>EQ.forEach(e=>setOn(e.k,0)));
