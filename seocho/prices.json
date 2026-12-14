@@ -1,47 +1,47 @@
 {
   "project": "studio-seocho",
-  "savedAt": "견적서 기준",
-  "vat": "견적서 표기 VAT 포함(확인 필요)",
+  "savedAt": "서초스튜디오_LED_견적서 2026-12-14",
+  "vat": "포함",
   "items": {
     "front": {
       "name": "전면 LED",
       "qty": "55EA",
-      "price": 28600000
+      "price": 34320000
     },
     "left": {
       "name": "좌측면 LED",
       "qty": "35EA",
-      "price": 18200000
+      "price": 21840000
     },
     "right": {
       "name": "우측면 LED",
       "qty": "35EA",
-      "price": 18200000
+      "price": 21840000
     },
     "ceil": {
       "name": "천장면 LED",
       "qty": "56EA",
-      "price": 29120000
+      "price": 34944000
     },
     "floor": {
       "name": "바닥면 LED",
       "qty": "117EA",
-      "price": 103603500
+      "price": 113963850
     },
     "mcu": {
       "name": "메인 컨트롤 유닛",
       "qty": "2EA",
-      "price": 15000000
+      "price": 18000000
     },
     "install": {
       "name": "전광판 설치 및 셋팅",
       "qty": "1식",
-      "price": 23800000
+      "price": 28560000
     },
     "steel": {
       "name": "구조물 제작 및 설치",
       "qty": "1식",
-      "price": 8800000
+      "price": 10560000
     },
     "elec": {
       "name": "전기 공사",
@@ -49,5 +49,5 @@
       "price": null
     }
   },
-  "total": 245323500
+  "total": 284027850
 }
