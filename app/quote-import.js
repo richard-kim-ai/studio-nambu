@@ -182,7 +182,8 @@ export function buildSpec(input) {
     const span = front ? (front.cols - (front.corner ? 2 : 0)) * front.cabinet_mm[0] : g.cols * ceil.cabinet_mm[0] * g.strips * 1.5;
     const pitch = g.strips > 1 ? Math.round(Math.max(g.cols * ceil.cabinet_mm[0], (span - g.cols * ceil.cabinet_mm[0]) / (g.strips - 1)) / 10) * 10 : 0;
     led.push({ id: 'ceil', kind: 'ceiling_strips', type: ceil.type || 'LED', pitch_mm: ceil.pitch_mm, cabinet_mm: ceil.cabinet_mm, cols: g.cols, rows: g.rows, strips: g.strips || 1,
-      strip_pitch_mm: g.strip_pitch_mm ?? pitch, above_wall_mm: g.above_wall_mm ?? 120, source: 'quote', assumed: ['strip_pitch_mm', 'above_wall_mm'] });
+      strip_pitch_mm: g.strip_pitch_mm ?? pitch, above_wall_mm: g.above_wall_mm ?? 120, source: g.strip_pitch_mm != null ? 'drawing' : 'quote',
+      assumed: [...(g.strip_pitch_mm != null ? [] : ['strip_pitch_mm']), ...(g.above_wall_mm != null ? [] : ['above_wall_mm'])] });
   }
   if (floor && grids.floor) led.push({ id: 'floor', kind: 'floor', type: floor.type || 'LED', pitch_mm: floor.pitch_mm, cabinet_mm: floor.cabinet_mm, cols: grids.floor.cols, rows: grids.floor.rows, source: 'quote' });
 

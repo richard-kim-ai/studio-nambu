@@ -197,3 +197,59 @@ test('.xlsx를 외부 라이브러리 없이 읽는다 (압축·공유 문자열
   assert.deepEqual(sheets[0].rows, [[null, '품명', null, '수량'], [null, '전면 ', null, 55, 110]]);
   await assert.rejects(() => readXlsx(new ArrayBuffer(40)), /엑셀/);
 });
+
+// ----- 도면(DXF) 읽기 -----
+// 시험용 DXF: 사각형은 LWPOLYLINE, 선은 LINE. only(i, j)가 false인 칸은 사각형 대신 선으로만 그린다
+function dxfGrid({ x = 0, y = 0, w, h, cols, rows, rect = () => true, skip = () => false }) {
+  const o = [], L = (a, b, c, d) => o.push('0', 'LINE', '8', '0', '10', a, '20', b, '11', c, '21', d);
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    if (skip(i, j)) continue;
+    const X = x + i * w, Y = y + j * h;
+    if (rect(i, j)) o.push('0', 'LWPOLYLINE', '90', '4', '70', '1', '10', X, '20', Y, '10', X + w, '20', Y, '10', X + w, '20', Y + h, '10', X, '20', Y + h);
+    else { L(X, Y, X + w, Y); L(X, Y + h, X + w, Y + h); L(X, Y, X, Y + h); L(X + w, Y, X + w, Y + h); }
+  }
+  return o;
+}
+const dxf = (...parts) => ['0', 'SECTION', '2', 'ENTITIES', ...parts.flat(), '0', 'ENDSEC', '0', 'EOF'].join('\n');
+
+test('도면에서 캐비닛 격자를 찾는다 (선으로만 그린 칸, 천장 띠 반복, 블록 삽입)', async () => {
+  const { parseDXF, findGrids } = await import('../plan-import.js');
+  // 바닥 13×9 가운데 한 줄은 선으로만, 천장 2×7 띠 4줄(간격 1,470), 치수선 흉내 선 하나
+  const text = dxf(dxfGrid({ w: 500, h: 500, cols: 13, rows: 9, rect: i => i !== 12 }),
+    ...[0, 1, 2, 3].map(k => dxfGrid({ x: 10000 + k * 1470, y: 0, w: 480, h: 640, cols: 2, rows: 7 })),
+    ['0', 'LINE', '8', 'DIM', '10', -300, '20', 0, '11', -300, '21', 4500]);
+  const g = findGrids(parseDXF(text));
+  assert.equal(g.length, 2);
+  assert.deepEqual([g[0].cols, g[0].rows, g[0].count, g[0].rects, g[0].full], [13, 9, 117, 108, true]);
+  assert.deepEqual([g[1].cols, g[1].rows, g[1].repeat, g[1].count, g[1].pitchAxis], [2, 7, 4, 56, 'x']); near(g[1].pitch, 1470);
+  // 블록으로 그린 캐비닛을 INSERT로 배치 (90° 회전 포함)
+  const blk = ['0', 'SECTION', '2', 'BLOCKS', '0', 'BLOCK', '2', 'CAB', '0', 'LWPOLYLINE', '90', '4', '70', '1', '10', 0, '20', 0, '10', 640, '20', 0, '10', 640, '20', 480, '10', 0, '20', 480, '0', 'ENDBLK', '0', 'ENDSEC',
+    '0', 'SECTION', '2', 'ENTITIES'];
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) blk.push('0', 'INSERT', '2', 'CAB', '10', i * 640, '20', j * 480);
+  blk.push('0', 'INSERT', '2', 'CAB', '10', 9000, '20', 0, '50', 90, '0', 'ENDSEC', '0', 'EOF');
+  const p = parseDXF(blk.join('\n'));
+  assert.equal(p.rects.length, 36);
+  assert.deepEqual(p.rects[35].map(Math.round), [8520, 0, 9000, 640]);
+  const b = findGrids(p);
+  assert.deepEqual([b[0].cols, b[0].rows, b[0].count], [7, 5, 35]);
+});
+
+test('찾은 격자를 견적 품목과 맞춘다 (회전된 도면, 45° 코너, 좌·우 한 쌍, 안쪽이 빈 전면)', async () => {
+  const { parseDXF, findGrids, matchFaces } = await import('../plan-import.js');
+  const items = [{ face: 'ceil', qty: 56, cabinet_mm: [640, 480] }, { face: 'front', qty: 55, cabinet_mm: [640, 480] }, { face: 'left', qty: 35, cabinet_mm: [640, 480] },
+    { face: 'right', qty: 35, cabinet_mm: [640, 480] }, { face: 'floor', qty: 117, cabinet_mm: [500, 500] }];
+  // 축척 1/10, 90° 돌아간 도면: 전면은 평면 9열×5단 테두리만 그림(양 끝 코너는 사각형이 아님), 측면 두 장, 천장 띠는 y 방향 반복
+  const inner = (i, j) => i > 0 && i < 4 && j > 1 && j < 7;
+  const text = dxf(dxfGrid({ w: 48, h: 64, cols: 5, rows: 9, skip: inner }),
+    dxfGrid({ x: 1000, w: 48, h: 64, cols: 5, rows: 7 }), dxfGrid({ x: 2000, w: 48, h: 64, cols: 5, rows: 7 }),
+    ...[0, 1, 2, 3].map(k => dxfGrid({ x: 3000, y: k * 146, w: 64, h: 48, cols: 7, rows: 2 })),
+    dxfGrid({ x: 5000, w: 50, h: 50, cols: 9, rows: 13 }));
+  const m = matchFaces(findGrids(parseDXF(text)), items);
+  assert.deepEqual([m.front.cols, m.front.rows, m.front.corner, m.front.inferred], [11, 5, true, true]);
+  assert.deepEqual([m.left.cols, m.left.rows, m.right.cols, m.right.rows], [7, 5, 7, 5]);
+  assert.deepEqual([m.ceil.cols, m.ceil.rows, m.ceil.strips, m.ceil.strip_pitch_mm], [2, 7, 4, 1460]);
+  assert.deepEqual([m.floor.cols, m.floor.rows], [13, 9]);
+  near(m.left.scale, 10); near(m.floor.scale, 10);
+  // 수량이 맞는 격자가 없으면 맞추지 않는다
+  assert.deepEqual(matchFaces(findGrids(parseDXF(text)), [{ face: 'floor', qty: 100, cabinet_mm: [500, 500] }]), {});
+});
