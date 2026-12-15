@@ -12,7 +12,8 @@ const ORIGIN = 'app://sim/';
 const CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
-if (SMOKE) { app.commandLine.appendSwitch('use-angle', 'swiftshader'); app.commandLine.appendSwitch('enable-unsafe-swiftshader'); }
+// 화면 없는 점검 환경용 소프트웨어 렌더링 (macOS는 기본 렌더러를 쓴다)
+if (SMOKE && process.platform !== 'darwin') { app.commandLine.appendSwitch('use-angle', 'swiftshader'); app.commandLine.appendSwitch('enable-unsafe-swiftshader'); }
 
 // app://sim/<경로> → app/ 폴더, app://sim/vendor/three/<경로> → three.js 폴더. 폴더 밖으로는 나가지 못한다.
 function resolveFile(url) {
