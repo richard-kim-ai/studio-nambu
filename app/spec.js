@@ -259,5 +259,9 @@ export function derive(spec) {
   const countByKey = {};
   for (const id in count) countByKey[K(id)] = count[id];
 
-  return { dims, ceil: C, floor: F, keys, roleByKey, count: countByKey, cabinets, frontSpread, perimeter, rows, fixtures, total, supply, vat, notes, fmt };
+  // 공간이 LED 볼륨보다 작으면 알려 준다 (계산과 3D는 그대로 진행)
+  const warnings = [], top = Math.max(LY + LH, C.y || 0);
+  if (dims.W < 2 * SX) warnings.push(`공간 폭 ${mm(R.width_mm)}mm가 LED 볼륨 폭 ${mm(2 * SX * 1000)}mm보다 좁습니다`);
+  if (dims.H < top) warnings.push(`천장 높이 ${mm(R.height_mm)}mm가 LED 윗단 높이 ${mm(top * 1000)}mm보다 낮습니다`);
+  return { dims, ceil: C, floor: F, keys, roleByKey, count: countByKey, cabinets, frontSpread, perimeter, rows, fixtures, total, supply, vat, notes, warnings, fmt };
 }

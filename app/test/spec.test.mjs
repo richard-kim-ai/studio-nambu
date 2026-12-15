@@ -315,3 +315,14 @@ test('촬영·송출 장비: 카메라 대수(0~8)와 송출 유무를 스펙에
   s.fixtures[0].qty = 8; s.fixtures[1].qty = 2;
   assert.match(validate(s).join(), /송출 장비 수량은 1식까지/);
 });
+
+test('공간이 LED 볼륨보다 작으면 경고한다 (계산은 그대로)', () => {
+  const s = load('seocho');
+  assert.deepEqual(derive(s).warnings, []);
+  s.room.width_mm = 6000; s.room.height_mm = 2400;
+  const d = derive(s);
+  assert.equal(d.total, 284027850);
+  assert.match(d.warnings.join(), /공간 폭 6,000mm가 LED 볼륨 폭 6,665mm보다 좁습니다/);
+  assert.match(d.warnings.join(), /천장 높이 2,400mm가 LED 윗단 높이 2,520mm보다 낮습니다/);
+  assert.deepEqual(derive(load('nambu')).warnings, []); assert.deepEqual(derive(load('round')).warnings, []);
+});
