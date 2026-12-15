@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>현장 수정 · LED 볼륨 3D 시뮬레이션</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 새 현장 화면과 같은 한 단 폼. 왼쪽부터 읽는 표 + 아래 고정 저장 막대 */
+:root{color-scheme:dark;--bg:#0a0c0f;--pn:#12151a;--ln:#232831;--ink:#ece8df;--mu:#9b978e;--ac:#d9ab5c;--ac2:#47dccb;--bad:#ff8a7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:28px 20px 150px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mu);margin:0 0 18px;font-size:14px}
+section{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:18px 18px 20px;margin-top:16px}
+h2{font-size:16px;margin:0 0 4px}
+.hint{color:var(--mu);font-size:13px;margin:0 0 12px}
+button,input,select{font:inherit;color:inherit}
+input,select{background:#0d1014;border:1px solid #2a303a;border-radius:7px;padding:6px 8px;min-height:36px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border-radius:9px;background:#1a1e25;border:1px solid #2a303a;cursor:pointer;text-decoration:none;color:inherit}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#1a1307;font-weight:700}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.rowf{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:500;color:var(--mu);font-size:13px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln);white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid #1b2027;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td input{width:100%}td input.num{width:8em;text-align:right}td input.s{width:5em;text-align:right}
+label.f{display:grid;gap:3px;font-size:13px;color:var(--mu)}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(18,21,26,.96);border-top:1px solid var(--ln);padding:12px 20px}
+.bar .in{max-width:1040px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.tot b{font-size:20px;font-variant-numeric:tabular-nums;margin-left:8px}
+.msg{margin:0;padding:0;list-style:none;font-size:13px;color:var(--bad);max-width:1040px;margin:0 auto 8px}
+.ok{color:var(--ac2)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+ <a href="home.html" style="display:inline-block;color:var(--mu);font-size:13px;margin-bottom:8px">← 현장 목록</a>
+ <h1>현장 수정</h1>
+ <p class="sub" id="sub">저장해 둔 현장의 공간, LED 치수, 견적, 장비 수량을 고칩니다.</p>
+ <div id="body" hidden>
+ <section>
+  <h2>기본</h2>
+  <div class="grid4" style="margin-top:10px">
+   <label class="f">현장 이름<input id="title"></label>
+   <label class="f">설명<input id="subtitle"></label>
+   <label class="f">부가세<select id="vat"><option value="included">견적 금액에 포함</option><option value="excluded">별도</option></select></label>
+  </div>
+ </section>
+ <section>
+  <h2>공간 크기 (mm)</h2>
+  <p class="hint">LED 볼륨을 둘러싼 스튜디오 크기입니다. 도면에 치수가 없으면 가정값으로 둡니다.</p>
+  <div class="grid4" id="room"></div>
+ </section>
+ <section>
+  <h2>LED 면</h2>
+  <p class="hint" id="ledhint">열·단을 바꾸면 3D와 캐비닛 수, 금액이 함께 바뀝니다.</p>
+  <div class="scroll"><table id="led"><thead><tr><th>면</th><th>캐비닛(mm)</th><th class="n">열</th><th class="n">단</th><th class="n">줄 수</th><th class="n">띠 간격(mm)</th><th class="n">수량</th><th>크기</th></tr></thead><tbody></tbody></table></div>
+  <label class="rowf" id="cornerRow" style="margin-top:12px;font-size:14px" hidden><input type="checkbox" id="corner" style="min-height:0"> 전면 양 끝 1열씩이 45° 코너 캐비닛입니다</label>
+ </section>
+ <section>
+  <h2>견적 행</h2>
+  <p class="hint">LED 행의 수량은 위 치수에서 계산합니다. 금액을 비우면 협의 항목으로 표시됩니다. 저장하면 3D 화면에서 따로 고쳐 둔 금액은 이 값으로 바뀝니다.</p>
+  <div class="scroll"><table id="quote"><thead><tr><th>품명</th><th>규격·비고</th><th class="n">수량</th><th>단위</th><th class="n">단가(원)</th><th class="n">금액(원)</th><th></th></tr></thead><tbody></tbody></table></div>
+  <div class="rowf" style="margin-top:10px"><button class="btn sm" id="addq">행 추가</button></div>
+ </section>
+ <section>
+  <h2>조명·특수효과 장비</h2>
+  <p class="hint">수량을 바꾸면 그 수만큼 자동으로 배치합니다. 일식 금액으로 적힌 장비는 금액을 수량으로 나눈 값을 단가로 보여 줍니다. 단가를 적으면 합계에 들어가고, 비우면 견적 외 제안 옵션으로 표시됩니다.</p>
+  <div class="scroll"><table id="fx"><thead><tr><th>장비</th><th class="n">수량</th><th>단위</th><th class="n">단가(원)</th><th class="n">금액(원)</th></tr></thead><tbody></tbody></table></div>
+  <p class="hint" id="fxnote" style="margin:10px 0 0"></p>
+ </section>
+ </div>
+</main>
+<div class="bar" id="bar" hidden>
+ <ul class="msg" id="msg"></ul>
+ <div class="in">
+  <div class="tot"><span id="totlab">합계</span><b id="total"></b> <span id="cab" style="color:var(--mu);font-size:13px;margin-left:10px"></span></div>
+  <div class="rowf"><span id="saved" class="ok" style="font-size:13px" role="status"></span><button class="btn" id="save">저장</button><button class="btn pri" id="open">저장하고 3D 열기</button></div>
+ </div>
+</div>
+<script type="module">
+import {validate,derive} from './spec.js';
+import {CATALOG} from './catalog.js';
+const $=s=>document.querySelector(s),fmt=n=>n==null||n===''?'':Number(n).toLocaleString('ko-KR');
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e;};
+const NAME=new URLSearchParams(location.search).get('local'),KEY='sim-spec:'+NAME;
+let SPEC=null,OK=false,DIRTY=false;
+try{SPEC=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+
+// 숫자 입력: 비우면 null, 아니면 숫자. set(값) 뒤 화면을 다시 계산한다
+function numIn(get,set,cls,label,allowEmpty){const e=el('input',{value:get()??'',className:cls||'s'});e.inputMode='numeric';e.setAttribute('aria-label',label);
+ e.addEventListener('change',()=>{const t=e.value.replace(/[^0-9.]/g,'');if(t===''){if(allowEmpty)set(null);else e.value=get()??'';}else set(Number(t));touch();});return e;}
+function txtIn(get,set,label){const e=el('input',{value:get()??''});e.setAttribute('aria-label',label);e.addEventListener('change',()=>{set(e.value.trim());touch();});return e;}
+const FACE={back:'전면',left:'좌측면',right:'우측면'};
+const ledName=l=>l.kind==='wall'?FACE[l.wall]:l.kind==='wall_run'?'벽 (크기 형식)':l.kind==='floor'?'바닥면':'천장면';
+
+function init(){
+ $('#title').value=SPEC.title||'';$('#subtitle').value=SPEC.subtitle||'';$('#vat').value=SPEC.vat==='included'?'included':'excluded';
+ $('#title').addEventListener('change',e=>{SPEC.title=e.target.value.trim();touch();});
+ $('#subtitle').addEventListener('change',e=>{SPEC.subtitle=e.target.value.trim();touch();});
+ $('#vat').addEventListener('change',e=>{SPEC.vat=e.target.value;touch();});
+ const R=SPEC.room;
+ for(const[k,lab]of[['width_mm','폭'],['height_mm','천장 높이'],['lobby_depth_mm','로비 깊이 (볼륨 앞)'],['back_gap_mm','볼륨 뒤 여유']])
+  $('#room').append(el('label',{className:'f'},lab,numIn(()=>R[k],v=>{R[k]=v;if(R.source==='assumed')R.source='edited';},'num',lab)));
+ drawLed();drawQuote();drawFx();
+ $('#addq').addEventListener('click',()=>{let n=1;while(SPEC.quote.some(q=>q.key==='x'+n)||(SPEC.fixtures||[]).some(f=>f.key==='x'+n))n++;
+  SPEC.quote.push({key:'x'+n,item:'새 항목',qty:1,unit:'식',unit_price:null});drawQuote();touch();});
+ $('#corner').addEventListener('change',e=>{const b=SPEC.led.find(l=>l.wall==='back');if(e.target.checked)b.corner={type:'cabinet_45',cols:1};else delete b.corner;touch();});
+ $('#save').addEventListener('click',()=>save());
+ $('#open').addEventListener('click',()=>{if(save())location.href='index.html?local='+encodeURIComponent(NAME);});
+ addEventListener('beforeunload',e=>{if(DIRTY)e.preventDefault();});
+ update();
+}
+function drawLed(){
+ const tb=$('#led tbody');tb.replaceChildren();let fixed=false;
+ for(const l of SPEC.led){
+  const grid=!!(l.cabinet_mm&&l.cols),tr=el('tr');tr.dataset.id=l.id;
+  if(!grid)fixed=true;
+  const strips=l.kind==='ceiling_strips';
+  tr.append(el('td',{textContent:ledName(l)}),el('td',{textContent:grid?`${l.cabinet_mm[0]} × ${l.cabinet_mm[1]}`:'크기로 지정'}),
+   el('td',{className:'n'},grid?numIn(()=>l.cols,v=>l.cols=Math.round(v),'s','열'):''),el('td',{className:'n'},grid?numIn(()=>l.rows,v=>l.rows=Math.round(v),'s','단'):''),
+   el('td',{className:'n'},strips?numIn(()=>l.strips,v=>l.strips=Math.round(v),'s','줄 수'):''),
+   el('td',{className:'n'},strips?numIn(()=>l.strip_pitch_mm,v=>{l.strip_pitch_mm=v;l.assumed=(l.assumed||[]).filter(x=>x!=='strip_pitch_mm');},'s','띠 간격'):''),
+   el('td',{className:'n'}),el('td',{}));
+  tb.append(tr);}
+ if(fixed)$('#ledhint').textContent='캐비닛 수로 적은 면은 열·단을 고칠 수 있습니다. 크기로 지정한 면(곡면 코너 등)은 사양 파일에서 직접 고쳐야 합니다.';
+ const back=SPEC.led.find(l=>l.kind==='wall'&&l.wall==='back');
+ $('#cornerRow').hidden=!back;if(back)$('#corner').checked=!!back.corner;
+}
+function drawQuote(){
+ const tb=$('#quote tbody');tb.replaceChildren();
+ SPEC.quote.forEach((q,i)=>{const led=!!q.maps_to,tr=el('tr');tr.dataset.k=q.key;
+  const del=led?'':el('button',{className:'btn sm',textContent:'삭제'});
+  if(del){del.setAttribute('aria-label',`${q.item} 행 삭제`);del.addEventListener('click',()=>{SPEC.quote.splice(SPEC.quote.indexOf(q),1);drawQuote();touch();});}
+  tr.append(el('td',{},txtIn(()=>q.item,v=>q.item=v||q.item,'품명')),
+   el('td',{},txtIn(()=>q.spec||q.note,v=>{if(q.spec!=null&&q.spec!=='')q.spec=v;else if(v)q.note=v;else delete q.note;},'규격·비고')),
+   el('td',{className:'n'},led&&q.qty==null?el('span',{className:'qty'}):numIn(()=>q.qty,v=>q.qty=v,'s','수량')),
+   el('td',{},txtIn(()=>q.unit,v=>q.unit=v||q.unit,'단위')),
+   el('td',{className:'n'},numIn(()=>q.unit_price,v=>q.unit_price=v,'num','단가',true)),el('td',{className:'n amt'}),el('td',{},del));
+  tr.children[3].firstChild.className='s';tb.append(tr);});
+}
+function drawFx(){
+ const tb=$('#fx tbody');tb.replaceChildren();SPEC.fixtures||=[];let placed=false;
+ for(const c of CATALOG.filter(c=>!c.fixed)){
+  const f=()=>SPEC.fixtures.find(x=>x.key===c.k);
+  const ensure=()=>{let x=f();if(!x){x={key:c.k};SPEC.fixtures.push(x);}return x;};
+  if(f()?.positions_mm)placed=true;
+  const cur=()=>{const x=f();return x?.qty??(x?.positions_mm?x.positions_mm.length*(c.k==='panel'?2:1):c.qty);};
+  // 수량을 바꾸면 손으로 정한 자리와 일식 금액은 지우고 자동 배치·단가 계산으로 바꾼다
+  const qty=numIn(cur,v=>{const x=ensure();if(x.price!=null&&x.unit_price==null&&cur()>0){x.unit_price=Math.round(x.price/cur());delete x.price;}x.qty=Math.round(v);delete x.positions_mm;delete x.targets_mm;delete x.qty_label;},'s',`${c.n} 수량`);
+  const price=numIn(()=>{const x=f();return x?.unit_price??(x?.price!=null&&cur()>0?Math.round(x.price/cur()):null);},v=>{const x=ensure();if(x.qty==null)x.qty=cur();if(v==null)delete x.unit_price;else{x.unit_price=v;delete x.price;}delete x.qty_label;},'num',`${c.n} 단가`,true);
+  const tr=el('tr',{},el('td',{textContent:c.n}),el('td',{className:'n'},qty),el('td',{textContent:c.unit}),el('td',{className:'n'},price),el('td',{className:'n amt'}));tr.dataset.k=c.k;tb.append(tr);}
+ $('#fxnote').textContent=placed?'이 현장에는 손으로 자리를 정한 장비가 있습니다. 수량을 바꾸면 그 장비는 자동 배치로 바뀝니다.':'';
+}
+function touch(){DIRTY=true;$('#saved').textContent='';update();}
+function update(){
+ const errs=validate(SPEC);let d=null;
+ if(!errs.length)try{d=derive(SPEC);}catch(e){errs.push(String(e.message||e));}
+ OK=!!d;
+ $('#msg').replaceChildren(...errs.slice(0,4).map(t=>el('li',{textContent:t})));
+ $('#total').textContent=d?fmt(d.total)+'원':'';$('#totlab').textContent=SPEC.vat==='included'?'합계 · VAT 포함':'합계 · VAT 별도';
+ $('#cab').textContent=d&&d.cabinets?`LED 캐비닛 ${fmt(d.cabinets)}개`:'';
+ for(const tr of $('#led tbody').children){const l=SPEC.led.find(x=>x.id===tr.dataset.id);if(!l.cabinet_mm||!l.cols)continue;
+  const n=l.cols*l.rows*(l.kind==='ceiling_strips'?l.strips:1);tr.children[6].textContent=fmt(n);
+  tr.children[7].textContent=l.kind==='ceiling_strips'?`${fmt(l.cols*l.cabinet_mm[1])} × ${fmt(l.rows*l.cabinet_mm[0])}mm 띠 ${l.strips}줄`:`${fmt(l.cols*l.cabinet_mm[0])} × ${fmt(l.rows*l.cabinet_mm[1])}mm`;}
+ for(const tr of $('#quote tbody').children){const r=d&&d.rows.find(x=>x.k===tr.dataset.k);
+  tr.querySelector('.amt').textContent=r&&r.p!=null?fmt(r.p):'';const s=tr.querySelector('.qty');if(s)s.textContent=r?fmt(r.qty):'';}
+ for(const tr of $('#fx tbody').children){const f=d&&d.fixtures[tr.dataset.k];tr.querySelector('.amt').textContent=f&&f.p!=null?fmt(f.p):'';}
+ $('#save').disabled=$('#open').disabled=!OK;
+}
+function save(){if(!OK)return false;
+ try{SPEC.saved_at=new Date().toISOString();if(SPEC.source)SPEC.source.checked=true;localStorage.setItem(KEY,JSON.stringify(SPEC));
+  // 3D 화면에서 따로 고쳐 둔 금액이 남아 있으면 여기서 고친 값을 가리므로 지운다
+  for(const t of['saved','draft'])localStorage.removeItem(`sim-prices-${SPEC.project||NAME}-`+t);DIRTY=false;$('#saved').textContent='저장했습니다';return true;}
+ catch(e){$('#msg').replaceChildren(el('li',{textContent:'이 브라우저에 저장하지 못했습니다'}));return false;}}
+if(!SPEC){$('#sub').textContent='이 브라우저에 저장된 현장을 찾지 못했습니다. 현장 목록에서 다시 열어 주세요.';}
+else{$('#body').hidden=false;$('#bar').hidden=false;init();}
+</script>
+</body>
+</html>

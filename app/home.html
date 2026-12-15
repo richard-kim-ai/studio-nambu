@@ -64,13 +64,14 @@ function drawMine(){
  if(!items.length){ul.append(el('li',{className:'empty',textContent:'아직 만든 현장이 없습니다. 새 현장 만들기에서 견적서를 넣어 시작하세요.'}));return;}
  for(const it of items){
   const open=el('a',{className:'btn sm pri',href:'index.html?local='+encodeURIComponent(it.name),textContent:'3D 열기'});
+  const edit=el('a',{className:'btn sm',href:'edit.html?local='+encodeURIComponent(it.name),textContent:'수정'});
   const exp=el('button',{className:'btn sm',textContent:'내보내기'});
   exp.addEventListener('click',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(it.spec,null,2)],{type:'application/json'})),download:it.name+'.json'});a.click();URL.revokeObjectURL(a.href);});
   // 삭제는 한 번 더 눌러야 실행된다
   const del=el('button',{className:'btn sm',textContent:'삭제'});let armed=0;
   del.addEventListener('click',()=>{if(!armed){armed=1;del.textContent='한 번 더 누르면 삭제';del.classList.add('warn');setTimeout(()=>{armed=0;del.textContent='삭제';del.classList.remove('warn');},4000);return;}
    localStorage.removeItem(it.k);for(const s of['saved','draft'])localStorage.removeItem(`sim-prices-${it.spec.project||it.name}-`+s);say(`'${it.spec.title||it.name}' 현장을 삭제했습니다`);drawMine();});
-  ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:it.spec.title||it.name}),el('div',{className:'m',textContent:meta(it.spec)+(it.spec.saved_at?` · ${it.spec.saved_at.slice(0,10)}`:'')})),el('div',{className:'rowf'},open,exp,del)));}
+  ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:it.spec.title||it.name}),el('div',{className:'m',textContent:meta(it.spec)+(it.spec.saved_at?` · ${it.spec.saved_at.slice(0,10)}`:'')})),el('div',{className:'rowf'},open,edit,exp,del)));}
 }
 async function drawSamples(){
  const ul=$('#samples');
