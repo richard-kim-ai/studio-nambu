@@ -89,7 +89,9 @@ export function validate(spec) {
     keys.add(f.key);
     need(f.qty === undefined || (Number.isInteger(f.qty) && f.qty >= 0), `${f.key}: qty는 0 이상의 정수여야 합니다`);
     need(f.unit_price === undefined || f.unit_price === null || (Number.isFinite(f.unit_price) && f.qty !== undefined), `${f.key}: unit_price는 숫자여야 하고 qty와 함께 적어야 합니다`);
-    if (f.qty !== undefined && Array.isArray(f.positions_mm)) {
+    const cat = BY_KEY[f.key];
+    need(!(cat && cat.max != null && Number.isInteger(f.qty)) || f.qty <= cat.max, `${f.key}: ${cat && cat.n} 수량은 ${cat && cat.max}${cat && cat.unit}까지입니다`);
+    if (f.qty !== undefined && Array.isArray(f.positions_mm) && !(cat && cat.fixed)) {
       const per = f.key === 'panel' ? 2 : 1, n = f.positions_mm.length;
       need(f.qty <= n * per && f.qty > (n - 1) * per, `${f.key}: qty(${f.qty})와 positions_mm 좌표 수(${n})가 맞지 않습니다`);
     }

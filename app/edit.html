@@ -74,8 +74,8 @@ label.f{display:grid;gap:3px;font-size:13px;color:var(--mu)}
   <div class="rowf" style="margin-top:10px"><button class="btn sm" id="addq">행 추가</button></div>
  </section>
  <section>
-  <h2>조명·특수효과 장비</h2>
-  <p class="hint">수량을 바꾸면 그 수만큼 자동으로 배치합니다. 일식 금액으로 적힌 장비는 금액을 수량으로 나눈 값을 단가로 보여 줍니다. 단가를 적으면 합계에 들어가고, 비우면 견적 외 제안 옵션으로 표시됩니다.</p>
+  <h2>조명·특수효과·촬영·송출 장비</h2>
+  <p class="hint">수량을 바꾸면 그 수만큼 자동으로 배치합니다. 카메라는 CAM1부터 적은 대수만큼 세웁니다. 일식 금액으로 적힌 장비는 금액을 수량으로 나눈 값을 단가로 보여 줍니다. 단가를 적으면 합계에 들어가고, 비우면 견적 외 제안 옵션으로 표시됩니다.</p>
   <div class="scroll"><table id="fx"><thead><tr><th>장비</th><th class="n">수량</th><th>단위</th><th class="n">단가(원)</th><th class="n">금액(원)</th></tr></thead><tbody></tbody></table></div>
   <p class="hint" id="fxnote" style="margin:10px 0 0"></p>
  </section>
@@ -157,15 +157,15 @@ function drawQuote(){
 }
 function drawFx(){
  const tb=$('#fx tbody');tb.replaceChildren();SPEC.fixtures||=[];let placed=false;
- for(const c of CATALOG.filter(c=>!c.fixed)){
+ for(const c of CATALOG){
   const f=()=>SPEC.fixtures.find(x=>x.key===c.k);
   const ensure=()=>{let x=f();if(!x){x={key:c.k};SPEC.fixtures.push(x);}return x;};
   if(f()?.positions_mm)placed=true;
   const cur=()=>{const x=f();return x?.qty??(x?.positions_mm?x.positions_mm.length*(c.k==='panel'?2:1):c.qty);};
   // 수량을 바꾸면 손으로 정한 자리와 일식 금액은 지우고 자동 배치·단가 계산으로 바꾼다
-  const qty=numIn(cur,v=>{const x=ensure();if(x.price!=null&&x.unit_price==null&&cur()>0){x.unit_price=Math.round(x.price/cur());delete x.price;}x.qty=Math.round(v);delete x.positions_mm;delete x.targets_mm;delete x.qty_label;},'s',`${c.n} 수량`);
+  const qty=numIn(cur,v=>{const x=ensure();if(x.price!=null&&x.unit_price==null&&cur()>0){x.unit_price=Math.round(x.price/cur());delete x.price;}x.qty=Math.round(v);if(c.k==='cam'&&x.spec)x.spec=x.spec.replace(/카메라 \d+대/,`카메라 ${x.qty}대`);delete x.positions_mm;delete x.targets_mm;delete x.qty_label;},'s',`${c.n} 수량`);
   const price=numIn(()=>{const x=f();return x?.unit_price??(x?.price!=null&&cur()>0?Math.round(x.price/cur()):null);},v=>{const x=ensure();if(x.qty==null)x.qty=cur();if(v==null)delete x.unit_price;else{x.unit_price=v;delete x.price;}delete x.qty_label;},'num',`${c.n} 단가`,true);
-  const tr=el('tr',{},el('td',{textContent:c.n}),el('td',{className:'n'},qty),el('td',{textContent:c.unit}),el('td',{className:'n'},price),el('td',{className:'n amt'}));tr.dataset.k=c.k;tb.append(tr);}
+  const tr=el('tr',{},el('td',{textContent:c.n+(c.max!=null?(c.max===1?' (있으면 1, 없으면 0)':` (0~${c.max}${c.unit})`):'')}),el('td',{className:'n'},qty),el('td',{textContent:c.unit}),el('td',{className:'n'},price),el('td',{className:'n amt'}));tr.dataset.k=c.k;tb.append(tr);}
  $('#fxnote').textContent=placed?'이 현장에는 손으로 자리를 정한 장비가 있습니다. 수량을 바꾸면 그 장비는 자동 배치로 바뀝니다.':'';
 }
 function touch(){DIRTY=true;$('#saved').textContent='';update();}

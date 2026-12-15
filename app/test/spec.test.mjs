@@ -300,3 +300,18 @@ test('곡면(원형) 벽: 반지름과 열·단으로 수량·치수·금액을 
   const t = load('seocho'); t.led.push({ id: 'arc', kind: 'wall_arc', cabinet_mm: [500, 500], cols: 4, rows: 2, radius_mm: 3000 });
   assert.match(validate(t).join(), /중 하나로/);
 });
+
+test('촬영·송출 장비: 카메라 대수(0~8)와 송출 유무를 스펙에서 읽는다', async () => {
+  const { fixtureCount } = await import('../catalog.js');
+  const s = load('seocho');
+  assert.equal(fixtureCount(s, 'cam'), 8); assert.equal(fixtureCount(s, 'tx'), 1);
+  s.fixtures = [{ key: 'cam', qty: 3, unit_price: 2000000 }, { key: 'tx', qty: 0 }];
+  const d = derive(s);
+  assert.equal(fixtureCount(s, 'cam'), 3); assert.equal(fixtureCount(s, 'tx'), 0);
+  assert.equal(d.fixtures.cam.q, '3대'); assert.equal(d.fixtures.cam.p, 6000000);
+  assert.equal(d.total, 284027850 + 6000000);
+  s.fixtures[0].qty = 9;
+  assert.match(validate(s).join(), /촬영 장비 수량은 8대까지/);
+  s.fixtures[0].qty = 8; s.fixtures[1].qty = 2;
+  assert.match(validate(s).join(), /송출 장비 수량은 1식까지/);
+});
