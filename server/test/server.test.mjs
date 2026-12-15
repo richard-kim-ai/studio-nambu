@@ -120,3 +120,33 @@ test('publicSpec은 원본을 바꾸지 않는다', () => {
   publicSpec(seocho, true);
   assert.deepEqual(seocho, copy);
 });
+
+test('앱 로그인: 메일 링크를 연 브라우저가 아니라 요청한 앱만 세션을 받는다 (한 번만)', async () => {
+  const r = await call('POST', '/api/auth/request', { body: { email: 'app@example.com', app: true } });
+  assert.equal(r.status, 200); assert.ok(r.data.poll && r.data.poll.length >= 32);
+  // 링크를 열기 전: 기다리는 중
+  const wait = await call('POST', '/api/auth/poll', { body: { poll: r.data.poll } });
+  assert.equal(wait.status, 202); assert.equal(wait.data.pending, true);
+  // 링크를 연 쪽은 세션을 받지 못한다
+  const before = (await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions').first()).n;
+  const link = new URL(r.data.dev_link);
+  const v = await call('GET', link.pathname + link.search, { headers: { accept: 'application/json' } });
+  assert.equal(v.status, 200); assert.equal(v.data.session, undefined); assert.equal(v.data.app, true);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions').first()).n, before);
+  const html = await call('POST', '/api/auth/request', { body: { email: 'app@example.com', app: true } });
+  const l2 = new URL(html.data.dev_link), pg = await call('GET', l2.pathname + l2.search);
+  assert.equal(pg.status, 200); assert.ok(!String(pg.data).includes('sim-session'));
+  // 앱이 세션을 받아 간다. 두 번째는 거절
+  const got = await call('POST', '/api/auth/poll', { body: { poll: r.data.poll } });
+  assert.equal(got.status, 200); assert.equal(got.data.email, 'app@example.com');
+  assert.deepEqual((await call('GET', '/api/me', { session: got.data.session })).data, { email: 'app@example.com', plan: 'beta' });
+  assert.equal((await call('POST', '/api/auth/poll', { body: { poll: r.data.poll } })).status, 400);
+  // 모르는 값, 빈 값, 그리고 poll 값이 저장소에 원문으로 남지 않는지
+  assert.equal((await call('POST', '/api/auth/poll', { body: { poll: 'nope' } })).status, 400);
+  assert.equal((await call('POST', '/api/auth/poll', { body: {} })).status, 400);
+  const rows = await env.DB.prepare('SELECT poll_hash FROM login_tokens WHERE poll_hash IS NOT NULL').all();
+  assert.ok(rows.results.length >= 2 && rows.results.every(x => x.poll_hash !== r.data.poll));
+  // 확인 뒤 10분이 지나면 받을 수 없다
+  await env.DB.prepare('UPDATE login_tokens SET used_at = used_at - 601 WHERE poll_hash IS NOT NULL AND claimed_at IS NULL').run();
+  assert.equal((await call('POST', '/api/auth/poll', { body: { poll: html.data.poll } })).status, 400);
+});

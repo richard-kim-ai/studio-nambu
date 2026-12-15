@@ -1,5 +1,6 @@
 // LED 볼륨 3D 시뮬레이션 서버 (Cloudflare Workers + D1)
 //  - 로그인: 메일로 보내는 1회용 링크 (비밀번호 없음)
+//    데스크톱 앱은 요청할 때 받은 비밀값(poll)으로 결과를 물어본다. 메일 링크를 브라우저에서 열면 앱이 로그인된다
 //  - 공유 링크: 현장 사양을 올리면 고객이 로그인 없이 3D를 보는 주소를 만든다. 기본 7일, 금액은 기본 숨김
 //  - /v/<id>: 고객용 뷰어로 보낸다 (정적 파일 app/index.html?share=<id>)
 import { validate } from '../../app/spec.js';
@@ -55,37 +56,60 @@ export function publicSpec(spec, hidePrices) {
   return s;
 }
 
+async function openSession(env, email, t) {
+  let acc = await env.DB.prepare('SELECT id, email, plan FROM accounts WHERE email = ?').bind(email).first();
+  if (!acc) { acc = { id: rand(12), email, plan: 'beta' }; await env.DB.prepare('INSERT INTO accounts (id, email, plan, created_at) VALUES (?, ?, ?, ?)').bind(acc.id, acc.email, acc.plan, t).run(); }
+  if (acc.plan === 'stopped') throw new HttpError(403, '이용이 중지된 계정입니다');
+  const session = rand(32);
+  await env.DB.prepare('INSERT INTO sessions (hash, account_id, expires_at, created_at) VALUES (?, ?, ?, ?)').bind(await sha(session), acc.id, t + SESSION_DAYS * 86400, t).run();
+  return { session, email: acc.email, plan: acc.plan };
+}
+const page = text => new Response(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로그인</title><body style="font:16px/1.6 system-ui,sans-serif;background:#0a0c0f;color:#ece8df;padding:40px 24px"><p>${text}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+
 const routes = {
   'GET /api/health': async () => json({ ok: true }),
 
   'POST /api/auth/request': async (req, env, url) => {
-    const email = String((await body(req)).email || '').trim().toLowerCase();
+    const b = await body(req), email = String(b.email || '').trim().toLowerCase();
     if (!EMAIL.test(email) || email.length > 200) throw new HttpError(400, '메일 주소를 확인해 주세요');
     const t = now();
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_tokens WHERE email = ? AND created_at > ?').bind(email, t - 3600).first();
     if (recent.n >= LOGIN_PER_HOUR) throw new HttpError(429, '로그인 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요');
-    const token = rand(32);
-    await env.DB.prepare('INSERT INTO login_tokens (hash, email, expires_at, created_at) VALUES (?, ?, ?, ?)').bind(await sha(token), email, t + LOGIN_MINUTES * 60, t).run();
-    const link = `${url.origin}/api/auth/verify?token=${token}`;
-    if (env.DEV_LOGIN_LINKS === '1') return json({ ok: true, dev_link: link });
+    // 앱 로그인(app: true): 세션은 링크를 연 브라우저가 아니라, 이 응답의 poll 값을 가진 앱에만 준다
+    const token = rand(32), poll = b.app === true ? rand(32) : null;
+    await env.DB.prepare('INSERT INTO login_tokens (hash, email, expires_at, poll_hash, created_at) VALUES (?, ?, ?, ?, ?)').bind(await sha(token), email, t + LOGIN_MINUTES * 60, poll && await sha(poll), t).run();
+    const link = `${url.origin}/api/auth/verify?token=${token}`, out = { ok: true, ...(poll ? { poll } : {}) };
+    if (env.DEV_LOGIN_LINKS === '1') return json({ ...out, dev_link: link });
     await sendLoginMail(env, email, link);
-    return json({ ok: true });
+    return json(out);
   },
 
   // 메일의 링크(브라우저)와 앱(JSON) 양쪽에서 쓴다
   'GET /api/auth/verify': async (req, env, url) => {
     const token = url.searchParams.get('token') || '', t = now(), hash = await sha(token);
     // 한 번만 쓸 수 있게, 아직 안 쓴 토큰일 때만 사용 표시가 된다
-    const used = await env.DB.prepare('UPDATE login_tokens SET used_at = ? WHERE hash = ? AND used_at IS NULL AND expires_at > ? RETURNING email').bind(t, hash, t).first();
+    const used = await env.DB.prepare('UPDATE login_tokens SET used_at = ? WHERE hash = ? AND used_at IS NULL AND expires_at > ? RETURNING email, poll_hash').bind(t, hash, t).first();
     if (!used) throw new HttpError(400, '로그인 링크가 만료됐거나 이미 사용됐습니다. 다시 요청해 주세요');
-    let acc = await env.DB.prepare('SELECT id, email, plan FROM accounts WHERE email = ?').bind(used.email).first();
-    if (!acc) { acc = { id: rand(12), email: used.email, plan: 'beta' }; await env.DB.prepare('INSERT INTO accounts (id, email, plan, created_at) VALUES (?, ?, ?, ?)').bind(acc.id, acc.email, acc.plan, t).run(); }
-    const session = rand(32);
-    await env.DB.prepare('INSERT INTO sessions (hash, account_id, expires_at, created_at) VALUES (?, ?, ?, ?)').bind(await sha(session), acc.id, t + SESSION_DAYS * 86400, t).run();
-    if ((req.headers.get('accept') || '').includes('application/json')) return json({ session, email: acc.email, plan: acc.plan });
+    const wantsJson = (req.headers.get('accept') || '').includes('application/json');
+    // 앱에서 요청한 로그인: 여기서는 확인만 하고, 세션은 앱이 /api/auth/poll로 받아 간다
+    if (used.poll_hash) return wantsJson ? json({ ok: true, app: true }) : page('확인했습니다. 앱으로 돌아가면 로그인되어 있습니다. 이 창은 닫으셔도 됩니다.');
+    const s = await openSession(env, used.email, t);
+    if (wantsJson) return json(s);
     // 브라우저: 세션을 저장하고 시작 화면으로 돌아간다. 값은 JSON.stringify로만 넣는다
-    const html = `<!DOCTYPE html><meta charset="utf-8"><title>로그인</title><p>로그인했습니다. 잠시 뒤 시작 화면으로 이동합니다.</p><script>localStorage.setItem('sim-session',${JSON.stringify(JSON.stringify({ session, email: acc.email })).replace(/</g, '\\u003c')});location.replace('/home.html');</script>`;
+    const html = `<!DOCTYPE html><meta charset="utf-8"><title>로그인</title><p>로그인했습니다. 잠시 뒤 시작 화면으로 이동합니다.</p><script>localStorage.setItem('sim-session',${JSON.stringify(JSON.stringify({ session: s.session, email: s.email })).replace(/</g, '\\u003c')});location.replace('/home.html');</script>`;
     return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  },
+
+  // 앱이 로그인 결과를 물어본다. 메일 링크가 열린 뒤 한 번만 세션을 내준다
+  'POST /api/auth/poll': async (req, env) => {
+    const poll = String((await body(req)).poll || ''), t = now(), hash = await sha(poll);
+    const row = await env.DB.prepare('SELECT used_at, claimed_at, expires_at FROM login_tokens WHERE poll_hash = ?').bind(hash).first();
+    if (!poll || !row || row.claimed_at) throw new HttpError(400, '로그인 요청을 찾지 못했습니다. 다시 요청해 주세요');
+    if (!row.used_at) { if (row.expires_at <= t) throw new HttpError(400, '로그인 링크가 만료됐습니다. 다시 요청해 주세요'); return json({ pending: true }, 202); }
+    if (row.used_at + 600 <= t) throw new HttpError(400, '로그인 확인 뒤 시간이 너무 지났습니다. 다시 요청해 주세요');
+    const got = await env.DB.prepare('UPDATE login_tokens SET claimed_at = ? WHERE poll_hash = ? AND claimed_at IS NULL RETURNING email').bind(t, hash).first();
+    if (!got) throw new HttpError(400, '로그인 요청을 찾지 못했습니다. 다시 요청해 주세요');
+    return json(await openSession(env, got.email, t));
   },
 
   'GET /api/me': async (req, env) => { const a = await account(req, env); return json({ email: a.email, plan: a.plan }); },
