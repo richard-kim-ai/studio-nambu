@@ -25,6 +25,7 @@
 - `room`: 스튜디오 폭·층고·오픈면 앞 깊이·볼륨 뒤 여유(mm). 도면에 없으면 `"source": "assumed"`.
 - `led[]`: LED 면. 벽은 두 형식 중 하나로 적습니다.
   - 캐비닛 수 형식: `kind: "wall"` 3개(`wall`: `back`·`left`·`right`)에 `cabinet_mm`, `cols`, `rows`. 뒤벽은 `corner: {"type": "cabinet_45", "cols": 1}`로 양 끝 45° 코너 캐비닛을 둘 수 있음 (서초).
+  - 벽 구성: 뒤벽(`wall: "back"`)은 필수, 측면(`left`·`right`)은 선택입니다. 둘 다 있으면 ㄷ자, 한쪽만 있으면 ㄱ자, 없으면 일자. 45° 코너는 ㄷ자에서만 씁니다. 일자는 장비 배치 기준 깊이를 바닥 LED 깊이(없으면 3m)로 둡니다.
   - 크기 형식: `kind: "wall_run"` 1개에 `volume_mm`(볼륨 폭·깊이), `height_mm`, `bottom_mm`(바닥에서 띄운 높이), `seam_mm`(이음 간격). `corner: {"type": "flex_arc", "radius_mm": …, "id": "flex"}`로 곡면 코너 (남부).
   - 천장: `ceiling_strips`(캐비닛 띠 반복) 또는 `ceiling_blocks`(`size_mm`, `grid`, `centers_mm`, `height_mm`).
   - 바닥: `cabinet_mm`·`cols`·`rows` 또는 `size_mm`·`seam_mm`. `center_z_mm`이 없으면 오픈면에 맞춤.
