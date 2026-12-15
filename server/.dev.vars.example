@@ -1,0 +1,5 @@
+# 로컬 개발용. `.dev.vars`로 복사해 쓴다 (커밋하지 않음)
+# 1이면 메일을 보내지 않고 로그인 링크를 응답에 담아 준다. 운영에서는 절대 켜지 않는다
+DEV_LOGIN_LINKS=1
+# 운영: 메일 발송 키 (wrangler secret put RESEND_API_KEY)
+# RESEND_API_KEY=

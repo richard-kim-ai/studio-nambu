@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LED 볼륨 3D 시뮬레이션</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,6 +48,9 @@ button{font:inherit;color:inherit}
 .pr{display:grid;justify-items:end;gap:2px;font-size:12px;color:var(--mu)}
 .pr input{width:9.2em;font:16px/1.2 inherit;font-family:inherit;color:var(--ink);background:#0d1014;border:1px solid #2a303a;border-radius:8px;padding:8px 9px;text-align:right;min-height:40px}
 .pr input::placeholder{color:#6c6962}
+/* 고객 공유 링크: 편집·이동 요소를 숨긴다. 금액을 숨긴 링크는 금액 칸과 합계도 숨긴다 */
+body.share .onlyown,body.share #psave,body.share #pload,body.share #preset,body.share #pstat{display:none!important}
+body.share.noprice .pr input,body.share.noprice .won,body.share.noprice .tot,body.share.noprice #pnote{display:none}
 .tg.st{cursor:default}.tg.st i{background:#4a4f58}
 .tot{display:flex;justify-content:space-between;align-items:baseline;padding:12px 2px;font-size:14px}.tot b{font-size:18px;white-space:nowrap}
 .tg:focus-visible{outline:2px solid var(--ac2);outline-offset:2px}
@@ -68,7 +72,7 @@ details ul{padding-left:18px;margin:8px 0}details li{margin:4px 0}
   <div id="tag">드래그 회전 · 휠/핀치 확대 · 우클릭 이동</div>
  </div>
  <aside id="panel">
-  <a href="home.html" style="display:inline-block;color:var(--mu);font-size:13px;margin-bottom:8px">← 현장 목록</a>
+  <a href="home.html" class="onlyown" style="display:inline-block;color:var(--mu);font-size:13px;margin-bottom:8px">← 현장 목록</a>
   <a id="editLink" href="#" hidden style="color:var(--mu);font-size:13px;margin:0 0 8px 12px">현장 수정</a>
   <h1 id="ttl">LED 볼륨 3D 시뮬레이션</h1>
   <p class="sub" id="subttl"></p>
@@ -168,10 +172,14 @@ const SPEC_NAME=(new URLSearchParams(location.search).get('spec')||'seocho').rep
 let SPEC,DV;
 // ?local=<이름>이면 '새 현장 만들기'(new.html)가 이 브라우저에 저장해 둔 스펙을 연다
 const LOCAL=new URLSearchParams(location.search).get('local');
-if(LOCAL!=null){const a=document.getElementById('editLink');a.href='edit.html?local='+encodeURIComponent(LOCAL);a.hidden=false;}
-try{if(LOCAL!=null){const t=localStorage.getItem('sim-spec:'+LOCAL);if(!t)throw new Error(`이 브라우저에 저장된 '${LOCAL}' 스펙이 없습니다`);SPEC=JSON.parse(t);}
+if(LOCAL!=null&&!SHARE){const a=document.getElementById('editLink');a.href='edit.html?local='+encodeURIComponent(LOCAL);a.hidden=false;}
+// ?share=<id>이면 서버의 고객 공유 링크를 연다 (로그인 없음, 읽기 전용). 금액을 숨긴 링크는 금액 칸과 합계를 보이지 않는다
+const SHARE=(new URLSearchParams(location.search).get('share')||'').replace(/[^A-Za-z0-9_-]/g,'')||null;let HIDEP=false;
+if(SHARE)document.body.classList.add('share');
+try{if(SHARE){const r=await fetch('/api/shares/'+SHARE,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||`공유 링크를 열지 못했습니다 (${r.status})`);SPEC=j.spec;HIDEP=!!j.hide_prices;if(HIDEP)document.body.classList.add('noprice');}
+ else if(LOCAL!=null){const t=localStorage.getItem('sim-spec:'+LOCAL);if(!t)throw new Error(`이 브라우저에 저장된 '${LOCAL}' 스펙이 없습니다`);SPEC=JSON.parse(t);}
  else{const r=await fetch(`specs/${SPEC_NAME}.json`,{cache:'no-store'});if(!r.ok)throw new Error(`specs/${SPEC_NAME}.json을 찾을 수 없습니다 (${r.status})`);SPEC=await r.json();}DV=derive(SPEC);}
-catch(e){$('#load').textContent='장면 스펙을 불러오지 못했습니다: '+e.message;throw e;}
+catch(e){$('#load').textContent=SHARE?e.message:'장면 스펙을 불러오지 못했습니다: '+e.message;throw e;}
 const {CW,CH,CNW,FLAT,C45,SL,LH,LY,SX,HD,W,H,LOB}=DV.dims,KEY=DV.keys,ARC=DV.dims.corner==='arc',ROUND=DV.dims.corner==='round',RR=DV.dims.RR,TH=DV.dims.TH,CEIL=DV.ceil,FLR=DV.floor;
 const FH=FLAT/2,D=2*HD,HW=W/2,ZB=-HD-DV.dims.BACK,ZF=HD+LOB,PERIM=DV.perimeter,SIDE=DV.dims.sides; // SIDE.left·right: 측면벽이 있는지 (일자·ㄱ자 구성)
 // 장비 배치: 기준 공간(서초 볼륨, 반폭 SX0·반깊이 HD0)의 좌표를 실제 공간으로 옮긴다.
@@ -187,7 +195,9 @@ const CNT=k=>fixtureCount(SPEC,k),GEO={X,Z,H,HD,ZF},NCAM=Math.max(0,Math.min(8,C
 const place=(k,field='positions_mm')=>FXS[k]?.[field]?FXS[k][field].map(M):field==='targets_mm'?autoTargets(k,CNT(k),GEO):autoPlace(k,CNT(k),GEO);
 document.title=`${SPEC.title} 3D 시뮬레이션`;$('#ttl').textContent=document.title;
 $('#subttl').textContent=`${SPEC.subtitle?SPEC.subtitle+' · ':''}${DV.cabinets?`LED 캐비닛 ${DV.cabinets}개 · `:''}${NCAM?`카메라 ${NCAM}대`:'카메라 없음'}`;
-$('#assume').insertAdjacentHTML('afterbegin',DV.notes.map(t=>`<li>${t}</li>`).join(''));
+// 스펙의 글자는 HTML로 해석되지 않게 바꿔 넣는다 (공유 링크의 사양은 다른 사람이 만든 데이터)
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('#assume').insertAdjacentHTML('afterbegin',DV.notes.map(t=>`<li>${esc(t)}</li>`).join(''));
 $('#fxn').textContent=[['무빙헤드','mh'],['PAR','par'],['LED 바','bar'],['COB','cob'],['짐볼','dome'],['화이트 패널','panel']].map(([n,k])=>`${n} ${CNT(k)}`).join(', ');
 $('#totlab').textContent=SPEC.vat==='included'?'합계 · VAT 포함':'합계 · VAT 별도';
 const S={mode:0,pat:0,bright:1,haze:.45,house:.25,sync:true,
@@ -205,7 +215,7 @@ const EQ=[...DV.rows.filter(r=>r.led).map(r=>({...r,c:LEDC[r.role]})),
 const EXTRA=DV.rows.filter(r=>!r.led);
 const fmt=n=>n==null||n===''?'':Number(n).toLocaleString('ko-KR');
 const ALLP=[...EQ,...EXTRA],EST=Object.fromEntries(ALLP.map(e=>[e.k,e.p]));
-const rowHTML=(e,tog)=>`<div class="row" style="--c:${e.c||'#555'}">${tog?`<button class="tg" data-k="${e.k}" aria-pressed="true">`:`<div class="tg st">`}<i></i><span class="nm">${e.n}</span><span class="sp">${e.s}</span>${tog?'</button>':'</div>'}<label class="pr"><input inputmode="numeric" autocomplete="off" id="pr-${e.k}" data-k="${e.k}" aria-label="${e.n} 금액(원)" placeholder="금액 입력">${e.q} · 원</label></div>`;
+const rowHTML=(e,tog)=>`<div class="row" style="--c:${esc(e.c||'#555')}">${tog?`<button class="tg" data-k="${esc(e.k)}" aria-pressed="true">`:`<div class="tg st">`}<i></i><span class="nm">${esc(e.n)}</span><span class="sp">${esc(e.s)}</span>${tog?'</button>':'</div>'}<label class="pr"><input inputmode="numeric" autocomplete="off" id="pr-${esc(e.k)}" data-k="${esc(e.k)}" aria-label="${esc(e.n)} 금액(원)" placeholder="금액 입력"${SHARE?' readonly':''}><span class="prq">${esc(e.q)}<span class="won"> · 원</span></span></label></div>`;
 $('#eq').innerHTML=EQ.map(e=>rowHTML(e,true)).join('');
 $('#eqx').innerHTML=EXTRA.map(e=>rowHTML(e,false)).join('');
 
@@ -827,7 +837,7 @@ $('#camv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 $('#cutauto').addEventListener('change',e=>{BCS.auto=e.target.checked;BCS.next=clock.elapsedTime+5;});
 setCutUI();
 // 금액: 기본은 장면 스펙의 견적 → 최종 저장본 순으로 불러옴
-let PRICE={};const PKEY=`sim-prices-${SPEC.project}-`;
+let PRICE={};const PKEY=SHARE?`sim-prices-share-${SHARE}-`:`sim-prices-${SPEC.project}-`;
 $('#pnote').textContent=`기본 금액은 장면 스펙의 견적 기준입니다. 합계 ${fmt(DV.total)}원`+(SPEC.vat==='included'?`(공급가액 ${fmt(DV.supply)}원 + 부가세 ${fmt(DV.vat)}원, 부가세 포함)`:'(부가세 별도)')+`. 금액이 비어 있는 장비는 견적 외 제안 옵션입니다. 고친 뒤 '금액 저장'을 누르면 금액 파일(.json)로 내려받고, 다음에 열 때 최종 저장본을 자동으로 불러옵니다. 장비 이름을 누르면 켜고 끕니다.`;
 const priceTotal=()=>{let t=0;for(const e of ALLP){const v=PRICE[e.k];if(typeof v==='number')t+=v;}$('#ptotal').textContent=fmt(t)+'원';};
 function applyPrices(obj,label){PRICE={};for(const e of ALLP){let v=obj&&e.k in obj?obj[e.k]:EST[e.k];if(v&&typeof v==='object')v=v.price;PRICE[e.k]=v==null||v===''?'':+v;

@@ -1,0 +1,122 @@
+// 실행: (server 폴더에서) npm test
+// Cloudflare 로컬 모의 환경(wrangler getPlatformProxy)의 실제 D1(SQLite)에 대고 Worker의 fetch를 직접 부른다.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getPlatformProxy } from 'wrangler';
+import worker, { publicSpec } from '../src/index.js';
+
+const here = new URL('..', import.meta.url).pathname;
+const seocho = JSON.parse(readFileSync(new URL('../../app/specs/seocho.json', import.meta.url), 'utf8'));
+let px, env;
+const O = 'https://sim.example';
+const call = async (method, path, { body, session, headers = {} } = {}) => {
+  const res = await worker.fetch(new Request(O + path, { method, headers: { ...(session ? { authorization: `Bearer ${session}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), env);
+  const type = res.headers.get('content-type') || '';
+  return { status: res.status, headers: res.headers, data: type.includes('json') ? await res.json() : await res.text() };
+};
+const login = async email => {
+  const r = await call('POST', '/api/auth/request', { body: { email } });
+  assert.equal(r.status, 200);
+  const v = await call('GET', new URL(r.data.dev_link).pathname + new URL(r.data.dev_link).search, { headers: { accept: 'application/json' } });
+  assert.equal(v.status, 200);
+  return { session: v.data.session, link: r.data.dev_link };
+};
+
+before(async () => {
+  px = await getPlatformProxy({ configPath: join(here, 'wrangler.jsonc'), persist: { path: mkdtempSync(join(tmpdir(), 'sim-d1-')) } });
+  env = { ...px.env, DEV_LOGIN_LINKS: '1' };
+  for (const stmt of readFileSync(join(here, 'schema.sql'), 'utf8').replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean)) await env.DB.prepare(stmt).run();
+});
+after(async () => { await px.dispose(); });
+
+test('로그인: 1회용 링크는 한 번만 쓸 수 있고, 세션으로 내 정보를 읽는다', async () => {
+  assert.equal((await call('POST', '/api/auth/request', { body: { email: 'not-an-email' } })).status, 400);
+  const { session, link } = await login('Owner@Example.com');
+  const me = await call('GET', '/api/me', { session });
+  assert.deepEqual(me.data, { email: 'owner@example.com', plan: 'beta' });
+  const again = await call('GET', new URL(link).pathname + new URL(link).search, { headers: { accept: 'application/json' } });
+  assert.equal(again.status, 400);
+  assert.equal((await call('GET', '/api/me')).status, 401);
+  assert.equal((await call('GET', '/api/me', { session: 'wrong' })).status, 401);
+  // 토큰과 세션은 원문이 아니라 해시로만 저장된다
+  const rows = await env.DB.prepare('SELECT hash FROM sessions').all();
+  assert.ok(rows.results.length >= 1 && rows.results.every(r => r.hash !== session));
+  await call('POST', '/api/auth/logout', { session });
+  assert.equal((await call('GET', '/api/me', { session })).status, 401);
+});
+
+test('로그인 요청은 한 시간에 5번까지', async () => {
+  for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/api/auth/request', { body: { email: 'many@example.com' } })).status, 200);
+  assert.equal((await call('POST', '/api/auth/request', { body: { email: 'many@example.com' } })).status, 429);
+});
+
+test('메일 설정이 없고 개발 모드도 아니면 링크를 응답에 담지 않는다', async () => {
+  const saved = env.DEV_LOGIN_LINKS; env.DEV_LOGIN_LINKS = '';
+  const r = await call('POST', '/api/auth/request', { body: { email: 'prod@example.com' } });
+  env.DEV_LOGIN_LINKS = saved;
+  assert.equal(r.status, 503); assert.equal(r.data.dev_link, undefined);
+});
+
+test('공유 링크: 만들기, 고객 조회(금액 숨김), 목록, 닫기', async () => {
+  const { session } = await login('vendor@example.com');
+  assert.equal((await call('POST', '/api/shares', { body: { spec: seocho } })).status, 401);
+  assert.equal((await call('POST', '/api/shares', { session, body: { spec: { room: {} } } })).status, 400);
+  const made = await call('POST', '/api/shares', { session, body: { spec: seocho } });
+  assert.equal(made.status, 201);
+  assert.match(made.data.url, /^https:\/\/sim\.example\/v\/[A-Za-z0-9_-]{20,}$/);
+  assert.equal(made.data.hide_prices, true);
+  assert.ok(Math.abs(made.data.expires_at - (Date.now() / 1000 + 7 * 86400)) < 60);
+  // 고객은 로그인 없이 연다. 금액과 원본 파일 이름은 빠진다
+  const seen = await call('GET', `/api/shares/${made.data.id}`);
+  assert.equal(seen.status, 200);
+  assert.equal(seen.data.spec.title, seocho.title);
+  assert.ok(seen.data.spec.quote.every(q => q.unit_price === null));
+  assert.equal(seen.data.spec.source, undefined);
+  assert.ok(!JSON.stringify(seen.data).includes('624000'));
+  // 금액을 보이게 만든 링크
+  const open = await call('POST', '/api/shares', { session, body: { spec: seocho, hide_prices: false } });
+  assert.equal((await call('GET', `/api/shares/${open.data.id}`)).data.spec.quote[0].unit_price, 624000);
+  // 목록과 조회 수
+  const list = await call('GET', '/api/shares', { session });
+  assert.equal(list.data.shares.length, 2);
+  assert.equal(list.data.shares.find(s => s.id === made.data.id).views, 1);
+  // 다른 업체는 남의 링크를 닫지 못한다
+  const other = await login('other@example.com');
+  assert.equal((await call('DELETE', `/api/shares/${made.data.id}`, { session: other.session })).status, 404);
+  assert.equal((await call('GET', '/api/shares', { session: other.session })).data.shares.length, 0);
+  assert.equal((await call('DELETE', `/api/shares/${made.data.id}`, { session })).status, 200);
+  assert.equal((await call('GET', `/api/shares/${made.data.id}`)).status, 410);
+});
+
+test('기간이 지난 링크는 열리지 않는다', async () => {
+  const { session } = await login('expire@example.com');
+  const made = await call('POST', '/api/shares', { session, body: { spec: seocho } });
+  await env.DB.prepare('UPDATE shares SET expires_at = ? WHERE id = ?').bind(Math.floor(Date.now() / 1000) - 10, made.data.id).run();
+  const r = await call('GET', `/api/shares/${made.data.id}`);
+  assert.equal(r.status, 410); assert.match(r.data.error, /기간이 지난/);
+  assert.equal((await call('GET', '/api/shares', { session })).data.shares[0].status, 'expired');
+  assert.equal((await call('GET', '/api/shares/does-not-exist-000')).status, 404);
+});
+
+test('열린 링크 수 한도', async () => {
+  const { session } = await login('limit@example.com');
+  const e2 = { ...env, MAX_ACTIVE_SHARES: '2' }, post = () => worker.fetch(new Request(O + '/api/shares', { method: 'POST', headers: { authorization: `Bearer ${session}`, 'content-type': 'application/json' }, body: JSON.stringify({ spec: seocho }) }), e2);
+  assert.equal((await post()).status, 201); assert.equal((await post()).status, 201); assert.equal((await post()).status, 409);
+});
+
+test('고객용 주소는 뷰어로 보내고, 허용한 출처에만 CORS를 연다', async () => {
+  const r = await call('GET', '/v/abcdefghijklmnop0123');
+  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/index.html?share=abcdefghijklmnop0123'); assert.equal(r.headers.get('x-robots-tag'), 'noindex');
+  assert.equal((await call('GET', '/api/health', { headers: { origin: 'app://sim' } })).headers.get('access-control-allow-origin'), 'app://sim');
+  assert.equal((await call('GET', '/api/health', { headers: { origin: 'https://evil.example' } })).headers.get('access-control-allow-origin'), null);
+  assert.equal((await call('GET', '/api/nope')).status, 404);
+});
+
+test('publicSpec은 원본을 바꾸지 않는다', () => {
+  const copy = structuredClone(seocho);
+  publicSpec(seocho, true);
+  assert.deepEqual(seocho, copy);
+});
