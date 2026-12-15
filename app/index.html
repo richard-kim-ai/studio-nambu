@@ -139,7 +139,7 @@ details ul{padding-left:18px;margin:8px 0}details li{margin:4px 0}
    <summary>배치 기준과 가정</summary>
    <ul id="assume">
     <li>'LED만 보기'는 LED 5개 면만 켜고 조명·특수효과·트러스·촬영·송출 장비를 모두 끄고 숨깁니다. '끈 장비는 화면에서 숨기기'를 켜 두면 개별로 끈 장비도 화면에서 사라집니다.</li>
-    <li>조명(무빙헤드 18, PAR 6, LED 바 4, COB 12, 짐볼 6, 화이트 패널 12), 헤이저·포그, 카메라 8대와 송출 장비는 견적 외 제안 옵션입니다. 볼륨 밖 트러스와 측면 파이프에 달아 천장 LED를 가리지 않게 배치했습니다.</li>
+    <li>조명(<span id="fxn">무빙헤드 18, PAR 6, LED 바 4, COB 12, 짐볼 6, 화이트 패널 12</span>), 헤이저·포그, 카메라 8대와 송출 장비는 견적 외 제안 옵션입니다. 볼륨 밖 트러스와 측면 파이프에 달아 천장 LED를 가리지 않게 배치했습니다.</li>
    </ul>
   </details>
  </aside>
@@ -157,6 +157,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import {derive} from './spec.js';
+import {CATALOG,fixtureCount,autoPlace,autoTargets} from './catalog.js';
 {
 const $=s=>document.querySelector(s);
 const V=THREE.Vector3, PI=Math.PI;
@@ -175,10 +176,13 @@ const fitAxis=(v,a,a0)=>Math.abs(v)>a0?Math.sign(v)*(a+Math.abs(v)-a0):v*a/a0;
 const X=v=>{const x=fitAxis(v,SX,SX0);return Math.sign(x)*Math.min(Math.abs(x),HW-.2);},Z=v=>fitAxis(v,HD,HD0),DZL=HD-HD0;
 // 스펙에 좌표(mm, 볼륨 중심 원점 · y는 바닥에서 높이)가 있으면 그대로 쓰고, 없으면 기본 배치를 쓴다
 const FXS=Object.fromEntries((SPEC.fixtures||[]).map(f=>[f.key,f])),M=a=>a.map(v=>v/1000),RIG=SPEC.rig||{};
-const place=(k,def,field='positions_mm')=>FXS[k]?.[field]?FXS[k][field].map(M):def;
+// 장비 수량과 자리: 좌표가 없으면 장비 사전의 자동 배치 규칙으로 수량만큼 놓는다
+const CNT=k=>fixtureCount(SPEC,k),GEO={X,Z,H,HD,ZF};
+const place=(k,field='positions_mm')=>FXS[k]?.[field]?FXS[k][field].map(M):field==='targets_mm'?autoTargets(k,CNT(k),GEO):autoPlace(k,CNT(k),GEO);
 document.title=`${SPEC.title} 3D 시뮬레이션`;$('#ttl').textContent=document.title;
 $('#subttl').textContent=`${SPEC.subtitle?SPEC.subtitle+' · ':''}${DV.cabinets?`LED 캐비닛 ${DV.cabinets}개 · `:''}카메라 8대`;
 $('#assume').insertAdjacentHTML('afterbegin',DV.notes.map(t=>`<li>${t}</li>`).join(''));
+$('#fxn').textContent=[['무빙헤드','mh'],['PAR','par'],['LED 바','bar'],['COB','cob'],['짐볼','dome'],['화이트 패널','panel']].map(([n,k])=>`${n} ${CNT(k)}`).join(', ');
 $('#totlab').textContent=SPEC.vat==='included'?'합계 · VAT 포함':'합계 · VAT 별도';
 const S={mode:0,pat:0,bright:1,haze:.45,house:.25,sync:true,
   on:{mh:1,par:1,bar:1,cob:1,dome:1,panel:1,haze:1,fog:1,cam:1,tx:1}};
@@ -189,16 +193,7 @@ for(const k of LEDK)S.on[k]=1;
 const OPT='견적 외 제안 옵션';
 const LEDC={front:'#47dccb',left:'#5fe3a0',right:'#5fe3a0',side:'#5fe3a0',ceil:'#6a8cff',floor:'#b07cff'};
 const EQ=[...DV.rows.filter(r=>r.led).map(r=>({...r,c:LEDC[r.role]})),
- {k:'mh',n:'무빙 헤드 빔스팟',s:OPT,q:'18EA',p:null,c:'#ffffff'},
- {k:'par',n:'PAR 라이트',s:OPT,q:'6EA',p:null,c:'#ff6fa8'},
- {k:'bar',n:'LED 바',s:OPT+' · 무대 엣지 라인',q:'4EA',p:null,c:'#ffb347'},
- {k:'cob',n:'COB 페이스 라이트',s:OPT,q:'12EA',p:null,c:'#fff1d6'},
- {k:'dome',n:'짐볼 라이트',s:OPT,q:'6EA',p:null,c:'#ffe2b0'},
- {k:'panel',n:'화이트 패널',s:OPT,q:'12EA',p:null,c:'#e8f2ff'},
- {k:'haze',n:'헤이저 머신',s:OPT,q:'1EA',p:null,c:'#c9d3e0'},
- {k:'fog',n:'포그 머신',s:OPT,q:'2EA',p:null,c:'#c9d3e0'},
- {k:'cam',n:'촬영 장비',s:OPT+' · 카메라 8대 · 짐벌 · 슬라이더 · 멀티암',q:'8대',p:null,c:'#ff4d4d'},
- {k:'tx',n:'송출 장비',s:OPT+' · 스위처 · PVW/PGM/멀티뷰 · 랙 · ON AIR',q:'1식',p:null,c:'#ff9a3c'}]
+ ...CATALOG.map(e=>({k:e.k,n:e.n,s:OPT+(e.note?' · '+e.note:''),q:`${CNT(e.k)}${e.unit}`,p:null,c:e.c}))]
  // 스펙의 fixtures에 있는 장비는 그 규격·수량 표기·금액을 쓴다
  .map(e=>{const f=DV.fixtures[e.k];return f?{...e,n:f.n||e.n,s:f.s||e.s,q:f.q||e.q,p:f.p}:e;});
 const EXTRA=DV.rows.filter(r=>!r.led);
@@ -434,15 +429,13 @@ function movingHead(pos){const g=new THREE.Group();g.position.set(...pos);scene.
  const beam=new THREE.Mesh(beamGeo,bm);beam.position.copy(g.position);scene.add(beam);
  const sm=new THREE.ShaderMaterial({uniforms:{uCol:{value:new THREE.Color()}},vertexShader:VS,fragmentShader:spotFS,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
  const spot=new THREE.Mesh(spotGeo,sm);scene.add(spot);
- mhs.push({g,head,lensM,beam,bm,spot,sm,side:Math.sign(pos[0])||1,i:mhs.length});}
-{const d=[];for(let i=0;i<8;i++)d.push([X(-2.8+i*.8),H-.62,HD+.48]);
- for(const s of[-1,1])for(let i=0;i<5;i++)d.push([X(s*3.7),H-.32,Z(-1.6+i*.8)]);
- place('mh',d).forEach(p=>movingHead(p));}
+ mhs.push({g,head,lensM,beam,bm,spot,sm,side:Math.sign(pos[0])||1,front:pos[2]>HD,i:mhs.length});}
+place('mh').forEach(p=>movingHead(p));
 
 /* ---------- PAR 6 ---------- */
 sec('par');
-const pars=[];const parP=place('par',[-2.4,-1.6,-.8,.8,1.6,2.4].map(x=>[X(x),H-.6,HD+.62]));
-const parT=place('par',[[-2.2,1,.8],[-2.6,1,-.8],[-1,1,-1.6],[1,1,-1.6],[2.6,1,-.8],[2.2,1,.8]].map(p=>[X(p[0]),p[1],Z(p[2])]),'targets_mm'); // 기본은 볼륨 안 연기 구역
+const pars=[];const parP=place('par');
+const parT=place('par','targets_mm');
 parP.forEach((pp,i)=>{const tp=parT[i%parT.length];const g=new THREE.Group();g.position.set(...pp);scene.add(g);
  const can=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.2,14),dark);can.geometry.rotateX(PI/2);g.add(can);
  const lm=new THREE.MeshBasicMaterial({color:0xffffff});const l=new THREE.Mesh(new THREE.CircleGeometry(.08,16),lm);l.position.z=.101;g.add(l);
@@ -453,7 +446,7 @@ parP.forEach((pp,i)=>{const tp=parT[i%parT.length];const g=new THREE.Group();g.p
 /* ---------- COB 12 (로비 트러스) ---------- */
 sec('cob');
 const cobM=new THREE.MeshBasicMaterial({color:0xfff2dc});
-const cobP=place('cob',Array.from({length:12},(_,i)=>[X(-2.75+i*.5),H-.62,HD+1.45])),COBZ=cobP[0][2];
+const cobP=place('cob'),COBZ=cobP[0]?.[2]??HD+1.45;
 for(const pp of cobP){const x=pp[0];const g=new THREE.Group();g.position.set(...pp);scene.add(g);
  g.add(box(.26,.26,.16,dark));const f=new THREE.Mesh(new THREE.CircleGeometry(.1,20),cobM);f.position.z=.081;g.add(f);
  g.lookAt(x*.35,1.0,Z(-.4));}
@@ -462,7 +455,7 @@ const cobL=[-1.6,1.6].map(X).map(x=>{const s=new THREE.SpotLight(0xfff1e0,0,0,.7
 /* ---------- 짐볼 6 ---------- */
 sec('dome');
 const domeM=new THREE.MeshBasicMaterial({color:0xffe6bd});
-const domeP=place('dome',Array.from({length:6},(_,i)=>[X(-2.5+i),H-.62,HD+1.0])),DOMEZ=domeP[0][2];
+const domeP=place('dome'),DOMEZ=domeP[0]?.[2]??HD+1.0;
 for(const[x,y,z]of domeP){add(new THREE.Mesh(new THREE.CylinderGeometry(.005,.005,H-y-.175,4),steel),[x,(H+y+.175)/2,z]);
  add(new THREE.Mesh(new THREE.SphereGeometry(.2,24,16),domeM),[x,y,z]);}
 const domeL=[-2,0,2].map(X).map(x=>{const p=new THREE.PointLight(0xffe2b8,0,7,2);p.position.set(x,H-.85,DOMEZ);scene.add(p);return p;});
@@ -472,28 +465,28 @@ sec('panel');
 const panM=new THREE.MeshBasicMaterial({color:0xf2f7ff});
 const panL=[];
 // 스탠드 위치(스탠드 하나에 패널 2장)
-const panP=place('panel',[-1,1].flatMap(s=>[0,1,2].map(c=>[X(s*(1.55+c*.55)),0,HD+.7+c*.12]))),PANZ=Math.min(...panP.map(p=>p[2]));
+const panP=place('panel'),PANZ=panP.length?Math.min(...panP.map(p=>p[2])):HD+.7;let panN=CNT('panel');
 for(const s of[-1,1]){for(const[x,,z]of panP.filter(p=>Math.sign(p[0]||1)===s)){
   add(new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,1.95,6),steel),[x,.975,z+.05]);
   add(new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.02,3),dark),[x,.01,z+.05]);
-  for(const y of[1.05,1.65]){const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);
+  for(const y of[1.05,1.65]){if(panN--<=0)break;const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);
    g.add(box(.52,.52,.04,dark));const f=plane(.46,.46,panM);f.position.z=.021;g.add(f);g.lookAt(0,1.1,Z(-.3));}}
  const r=new THREE.RectAreaLight(0xf4f8ff,0,1.6,1.1);r.position.set(X(s*2.1),1.35,PANZ-.05);r.lookAt(0,1.1,Z(-.4));scene.add(r);panL.push(r);}
 
 /* ---------- LED 바 4 ---------- */
 sec('bar');
 const barSeg=[];
-place('bar',Array.from({length:4},(_,b)=>[X(-1.5+b),.05,HD+.18])).forEach((pp,b)=>{const g=new THREE.Group();g.position.set(...pp);g.rotation.x=-.5;scene.add(g);
+place('bar').forEach((pp,b)=>{const g=new THREE.Group();g.position.set(...pp);g.rotation.x=-.5;scene.add(g);
  g.add(box(1,.06,.08,dark));
  for(let j=0;j<16;j++){const m=new THREE.MeshBasicMaterial({color:0xffffff});const s=box(.055,.02,.05,m);s.position.set(-.47+j*.0625,.035,0);g.add(s);barSeg.push({m,k:b*16+j});}});
 
 /* ---------- 헤이저 · 포그 ---------- */
 sec('haze');
-for(const pp of place('haze',[[X(3.4),.15,ZF-.5]]))add(box(.4,.3,.3,dark),pp);
+for(const pp of place('haze'))add(box(.4,.3,.3,dark),pp);
 sec('fog');
 // 포그 머신 2대: 볼륨 오픈면 양 끝에서 볼륨 중앙·뒤쪽으로 분사
-const NOZ=[],nozM=[],GFL=[];
-for(const fp0 of place('fog',[-1,1].map(sd=>[X(sd*3.0),0,HD+.35]))){const sd=Math.sign(fp0[0])||1,pos=new V(fp0[0],0,fp0[2]),tgv=new V(sd*.2,0,Z(-1.3)),d=tgv.clone().sub(pos).normalize();
+const NOZ=[],nozM=[],GFL=[],NOZ0={p:new V(0,-50,0),d:new V(0,0,-1)};
+for(const fp0 of place('fog')){const sd=Math.sign(fp0[0])||1,pos=new V(fp0[0],0,fp0[2]),tgv=new V(sd*.2,0,Z(-1.3)),d=tgv.clone().sub(pos).normalize();
  const g=new THREE.Group();g.position.copy(pos);g.rotation.y=Math.atan2(d.x,d.z);scene.add(g);
  add(box(.3,.24,.46,dark),[0,.13,0],null,g);add(box(.22,.025,.34,steel),[0,.262,0],null,g);add(box(.06,.05,.12,steel),[0,.3,-.08],null,g);
  const nm=new THREE.MeshBasicMaterial({color:0x111111});nozM.push(nm);
@@ -704,7 +697,7 @@ const ro=new ResizeObserver(fit);ro.observe(wrap);fit();
 const tgt=new V(),dir=new V(),DOWN=new V(0,-1,0),q=new THREE.Quaternion();
 function aim(m,t){const i=m.i;
  if(S.pat===0)return tgt.set(X(Math.sin(t*.7+i*.45)*2.6),0,Z(.3+Math.cos(t*.5+i*.3)*1.7));
- if(S.pat===1){const sd=i<8?(i%2?1:-1):-m.side;return tgt.set(X(sd*(1.2+Math.sin(t*1.1+i)*1.2)),0,Z(.3+Math.sin(t*.8+i*.7)*1.5));}
+ if(S.pat===1){const sd=m.front?(i%2?1:-1):-m.side;return tgt.set(X(sd*(1.2+Math.sin(t*1.1+i)*1.2)),0,Z(.3+Math.sin(t*.8+i*.7)*1.5));}
  if(S.pat===2){const a=t*.9+i*PI*2/18;return tgt.set(Math.cos(a)*(.5+.25*Math.sin(t*1.7)),0,.35+Math.sin(a)*(.5+.25*Math.sin(t*1.7)));}
  const u=((t*.25+i/18)%1)*PERIM;
  const y=LY+LH/2+Math.sin(t*1.3+i)*(LH/2-.3);
@@ -752,16 +745,16 @@ function frame(){
   else{m.spot.position.addScaledVector(NRM,.02);m.spot.lookAt(m.spot.position.x+NRM.x,m.spot.position.y,m.spot.position.z+NRM.z);}
   m.sm.uniforms.uCol.value.copy(tc).multiplyScalar(on*.55);}
  pars.forEach((p,i)=>{pal(i*.5+t*.2,tc);p.sp.color.copy(tc);p.sp.intensity=S.on.par*14;p.lm.color.copy(tc).multiplyScalar(S.on.par?1.5:.05);});
- cobL.forEach(l=>l.intensity=S.on.cob*30);cobM.color.setRGB(1,.95,.86).multiplyScalar(S.on.cob?1.6:.06);
- domeL.forEach(l=>l.intensity=S.on.dome*2.2);domeM.color.setRGB(1,.9,.74).multiplyScalar(S.on.dome?1.3:.06);
- panL.forEach(l=>l.intensity=S.on.panel*5);panM.color.setRGB(.95,.97,1).multiplyScalar(S.on.panel?1.5:.06);
+ cobL.forEach(l=>l.intensity=S.on.cob*30*!!cobP.length);cobM.color.setRGB(1,.95,.86).multiplyScalar(S.on.cob?1.6:.06);
+ domeL.forEach(l=>l.intensity=S.on.dome*2.2*!!domeP.length);domeM.color.setRGB(1,.9,.74).multiplyScalar(S.on.dome?1.3:.06);
+ panL.forEach(l=>l.intensity=S.on.panel*5*!!panP.length);panM.color.setRGB(.95,.97,1).multiplyScalar(S.on.panel?1.5:.06);
  for(const s of barSeg){pal(s.k/16*1.2+t*.9,tc);const pulse=.35+.65*Math.pow(.5+.5*Math.sin(s.k*.4-t*6),3);s.m.color.copy(tc).multiplyScalar(S.on.bar*pulse*1.8);}
  // 포그 분사
  if(fogAuto&&S.on.fog&&t>fogNext){fogQ+=4;fogNext=t+18;}
  if(fogQ>0){fogFire+=dt;fogQ-=dt;}else fogFire=0;
  nozM.forEach(m=>m.color.setRGB(fogQ>0?.9:.07,fogQ>0?.95:.07,fogQ>0?1:.07));
  if(fogQ>0){let emit=Math.round(dt*300);
-  while(emit-->0){const i=fogI=(fogI+1)%FN,N=NOZ[i%NOZ.length],sp=3.4+Math.random()*1.8;
+  while(emit-->0){const i=fogI=(fogI+1)%FN,N=NOZ[i%NOZ.length]||NOZ0,sp=3.4+Math.random()*1.8;
    const jx=(Math.random()-.5)*.35,jy=Math.random()*.12;
    fp[i*3]=N.p.x;fp[i*3+1]=N.p.y;fp[i*3+2]=N.p.z;
    fv[i*3]=(N.d.x+jx*N.d.z)*sp;fv[i*3+1]=(.06+jy)*sp;fv[i*3+2]=(N.d.z-jx*N.d.x)*sp;
