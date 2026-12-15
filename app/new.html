@@ -75,12 +75,17 @@ label.f{display:grid;gap:3px;font-size:13px;color:var(--mu)}
   <label class="rowf" style="margin-top:12px;font-size:14px"><input type="checkbox" id="corner" style="min-height:0"> 전면 양 끝 1열씩이 45° 코너 캐비닛입니다</label>
  </section>
 
+ <section id="s3b" hidden>
+  <h2>4. 공간 크기 <small>아는 값만 적으세요. 비워 두면 흐리게 보이는 가정값을 씁니다</small></h2>
+  <div class="rowf" id="room" style="margin-top:10px"></div>
+ </section>
+
  <section id="s4" hidden>
-  <h2>4. 3D 시뮬레이션 열기</h2>
+  <h2>5. 3D 시뮬레이션 열기</h2>
   <ul class="msg" id="msg4"></ul>
   <div class="tot"><span id="totlab">합계</span><b id="total"></b></div>
   <div class="rowf" style="margin-top:14px"><button class="btn pri" id="open">3D 시뮬레이션 열기</button><button class="btn" id="save">사양 파일 저장 (.json)</button></div>
-  <p class="hint" style="margin-top:12px">공간 크기, 천장 띠 간격처럼 견적서에 없는 값은 가정값으로 채웁니다. 사양 파일을 저장해 두면 나중에 고쳐서 다시 열 수 있습니다.</p>
+  <p class="hint" style="margin-top:12px">비워 둔 공간 크기와 천장 띠 간격처럼 견적서에 없는 값은 가정값으로 채웁니다. 사양 파일을 저장해 두면 나중에 고쳐서 다시 열 수 있습니다.</p>
  </section>
 </main>
 <script type="module">
@@ -96,7 +101,7 @@ function say(sel,list,cls){$(sel).replaceChildren(...list.map(t=>el('li',{textCo
 function load(rows,name){
  Q=extractQuote(rows);SRC=name;PROJ='site-'+Date.now().toString(36);
  say('#msg1',Q.items.length?[`품목 ${Q.items.length}건을 읽었습니다${Q.total!=null?` · 견적서 합계 ${fmt(Q.total)}원`:''}`,...Q.warnings]:Q.warnings,Q.items.length?'':'bad');
- for(const s of['#s2','#s3','#s4'])$(s).hidden=!Q.items.length;
+ for(const s of['#s2','#s3','#s3b','#s4'])$(s).hidden=!Q.items.length;
  if(!Q.items.length)return;
  $('#title').value=Q.title||'';$('#vat').value=Q.vat||'excluded';
  G={};$('#corner').checked=false;$('#plan').value='';say('#msg3',[]);
@@ -141,14 +146,23 @@ function update(){
   const items=Q.items.map(it=>{const g=G[it.face==='sides'?'left':it.face];return g?{...it,cabinet_mm:g.cab}:it;});
   const title=$('#title').value.trim();
   const spec=buildSpec({items,grids,vat:$('#vat').value,title:title?`${title} LED 볼륨`:undefined,project:PROJ,source:SRC});
+  // 공간 크기: 적은 값만 반영하고 나머지는 가정값(입력 칸에 흐리게 표시)
+  for(const k in ROOM_IN)ROOM_IN[k].placeholder=fmt(spec.room[k]);
+  if(Object.keys(ROOM).length)spec.room={...spec.room,...ROOM,source:'entered'};
   const errs=validate(spec);
-  if(errs.length)issues.push(...errs);else{const d=derive(spec);SPEC=spec;total=fmt(d.total)+'원';
+  if(errs.length)issues.push(...errs);else{const d=derive(spec);SPEC=spec;total=fmt(d.total)+'원';issues.push(...d.warnings);
    if(Q.total!=null&&Q.total!==d.total)issues.push(`계산한 합계가 견적서 합계 ${fmt(Q.total)}원과 다릅니다`);}
  }catch(e){issues.push(String(e.message||e));}
  $('#total').textContent=total;$('#totlab').textContent=$('#vat').value==='included'?'합계 · VAT 포함':'합계 · VAT 별도';
  say('#msg4',issues.length?issues:['견적 수량과 치수가 맞습니다'],issues.length?'bad':'ok');
  $('#open').disabled=$('#save').disabled=!SPEC;
 }
+// 공간 크기 입력 (mm). 비우면 가정값
+const ROOM={},ROOM_IN={};
+for(const[k,lab]of[['width_mm','공간 폭 (mm)'],['height_mm','천장 높이 (mm)'],['lobby_depth_mm','볼륨 앞 촬영 공간 깊이 (mm)'],['back_gap_mm','볼륨 뒤 여유 (mm)']]){
+ const e=el('input',{className:'num'});e.inputMode='numeric';ROOM_IN[k]=e;
+ e.addEventListener('change',()=>{const v=parseInt(e.value.replace(/[^0-9]/g,''),10);if(v>0){ROOM[k]=v;e.value=v;}else{delete ROOM[k];e.value='';}update();});
+ $('#room').append(el('label',{className:'f',style:'flex:1 1 180px'},lab,e));}
 $('#corner').addEventListener('change',update);$('#vat').addEventListener('change',update);$('#title').addEventListener('change',update);
 $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
  try{if(/\.xlsx$/i.test(f.name)){const sheets=await readXlsx(await f.arrayBuffer());if(!sheets.length)throw new Error('시트를 찾지 못했습니다');
@@ -157,7 +171,7 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
    // 품목을 가장 많이 읽을 수 있는 시트를 먼저 연다
    let best=0,bn=-1;sheets.forEach((x,i)=>{const n=extractQuote(x.rows).items.length;if(n>bn){bn=n;best=i;}});s.value=best;load(sheets[best].rows,f.name);}
   else{$('#sheet').hidden=true;load(parseTable(await f.text()),f.name);}}
- catch(err){for(const s of['#s2','#s3','#s4'])$(s).hidden=true;say('#msg1',['파일을 읽지 못했습니다: '+(err.message||err)],'bad');}});
+ catch(err){for(const s of['#s2','#s3','#s3b','#s4'])$(s).hidden=true;say('#msg1',['파일을 읽지 못했습니다: '+(err.message||err)],'bad');}});
 // 도면: 파일마다 격자를 찾고, 아직 정해지지 않은 면부터 견적 품목과 맞춘다
 $('#plan').addEventListener('change',async e=>{if(!Q)return;const out=[],done=new Set();let any=0;
  try{for(const file of e.target.files){const grids=findGrids(parseDXF(await file.text()));any+=grids.length;

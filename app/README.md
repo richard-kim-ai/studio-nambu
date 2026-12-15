@@ -3,7 +3,7 @@
 장면 스펙(JSON) 하나로 3D 시뮬레이션과 견적 패널을 만드는 엔진입니다. 손으로 만든 `seocho/` 페이지의 치수·수량·금액 상수를 스펙 입력으로 바꾼 것입니다.
 
 - 시작: `app/home.html` (현장 목록). 3D 화면은 `app/?spec=seocho`, `app/?spec=nambu`처럼 직접 열 수도 있습니다(`app/specs/<이름>.json`을 읽음). 로컬에서는 `python3 -m http.server` 후 `http://localhost:8000/app/home.html`
-- 새 현장: `app/new.html`에서 견적 엑셀을 넣고 확인하면 3D가 열립니다. 3단계에서 도면(DXF)을 넣으면 열·단, 천장 띠 간격, 45° 코너 여부를 도면에서 채웁니다. 벡터 PDF 도면은 `python3 tools/pdf_to_dxf.py 도면.pdf`로 DXF로 바꿔 넣습니다(PDF 직접 읽기와 이미지·DWG 판독은 이후 작업). 공간 크기와 천장 설치 높이는 아직 가정값입니다.
+- 새 현장: `app/new.html`에서 견적 엑셀을 넣고 확인하면 3D가 열립니다. 3단계에서 도면(DXF)을 넣으면 열·단, 천장 띠 간격, 45° 코너 여부를 도면에서 채웁니다. 벡터 PDF 도면은 `python3 tools/pdf_to_dxf.py 도면.pdf`로 DXF로 바꿔 넣습니다(PDF 직접 읽기와 이미지·DWG 판독은 이후 작업). 4단계에서 공간 폭·천장 높이·앞뒤 여유를 적을 수 있고, 비우면 가정값을 씁니다. 공간이 LED 볼륨보다 작으면 경고합니다. 천장 설치 높이는 아직 가정값입니다.
 - 검사: `node --test app/test/spec.test.mjs`
 
 ## 파일

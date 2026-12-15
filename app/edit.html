@@ -173,7 +173,7 @@ function update(){
  const errs=validate(SPEC);let d=null;
  if(!errs.length)try{d=derive(SPEC);}catch(e){errs.push(String(e.message||e));}
  OK=!!d;
- $('#msg').replaceChildren(...errs.slice(0,4).map(t=>el('li',{textContent:t})));
+ $('#msg').replaceChildren(...[...errs,...(d?d.warnings:[])].slice(0,4).map(t=>el('li',{textContent:t})));
  $('#total').textContent=d?fmt(d.total)+'원':'';$('#totlab').textContent=SPEC.vat==='included'?'합계 · VAT 포함':'합계 · VAT 별도';
  $('#cab').textContent=d&&d.cabinets?`LED 캐비닛 ${fmt(d.cabinets)}개`:'';
  for(const tr of $('#led tbody').children){const l=SPEC.led.find(x=>x.id===tr.dataset.id);if(!l.cabinet_mm||!l.cols)continue;
