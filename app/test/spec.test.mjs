@@ -77,3 +77,23 @@ test('잘못된 스펙은 이유와 함께 거절한다', () => {
   assert.match(validate(s).join(), /left/);
   assert.throws(() => derive(s), /장면 스펙 오류/);
 });
+
+test('남부 스펙은 마감·벤치·장비 좌표를 담고, 좌표 수가 수량 표기와 맞는다', () => {
+  const s = load('nambu');
+  assert.deepEqual(validate(s), []);
+  assert.equal(s.room.finish, 'wood_marble');
+  assert.equal(s.furniture[0].type, 'bench_u');
+  const n = Object.fromEntries(s.fixtures.filter(f => f.positions_mm).map(f => [f.key, f.positions_mm.length]));
+  assert.deepEqual(n, { mh: 18, par: 6, bar: 4, cob: 12, dome: 6, panel: 6, haze: 1, fog: 2 });
+  assert.equal(derive(s).total, 162862000);
+});
+
+test('잘못된 좌표·마감·가구·시점은 거절한다', () => {
+  const s = load('nambu');
+  s.fixtures[0].positions_mm = [[0, 1]];
+  s.room.finish = 'gold';
+  s.furniture.push({ type: 'sofa' });
+  s.views.push({ key: 'entry', label: '중복', position_mm: [0, 0, 0], target_mm: [0, 0, 0] });
+  const e = validate(s).join();
+  assert.match(e, /positions_mm/); assert.match(e, /room\.finish/); assert.match(e, /sofa/); assert.match(e, /entry/);
+});
