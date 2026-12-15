@@ -64,6 +64,7 @@ label.f{display:grid;gap:3px;font-size:13px;color:var(--mu)}
   <h2>LED 면</h2>
   <p class="hint" id="ledhint">열·단을 바꾸면 3D와 캐비닛 수, 금액이 함께 바뀝니다.</p>
   <div class="scroll"><table id="led"><thead><tr><th>면</th><th>캐비닛(mm)</th><th class="n">열</th><th class="n">단</th><th class="n">줄 수</th><th class="n">띠 간격(mm)</th><th class="n">수량</th><th>크기</th></tr></thead><tbody></tbody></table></div>
+  <label class="rowf" id="arcRow" style="margin-top:12px;font-size:14px" hidden><input type="checkbox" id="arc" style="min-height:0"> 전면을 곡면(원형) 벽으로 세웁니다 (측면벽이 없는 구성에서만)</label>
   <label class="rowf" id="cornerRow" style="margin-top:12px;font-size:14px" hidden><input type="checkbox" id="corner" style="min-height:0"> 전면 양 끝 1열씩이 45° 코너 캐비닛입니다</label>
  </section>
  <section>
@@ -101,7 +102,7 @@ function numIn(get,set,cls,label,allowEmpty){const e=el('input',{value:get()??''
  e.addEventListener('change',()=>{const t=e.value.replace(/[^0-9.]/g,'');if(t===''){if(allowEmpty)set(null);else e.value=get()??'';}else set(Number(t));touch();});return e;}
 function txtIn(get,set,label){const e=el('input',{value:get()??''});e.setAttribute('aria-label',label);e.addEventListener('change',()=>{set(e.value.trim());touch();});return e;}
 const FACE={back:'전면',left:'좌측면',right:'우측면'};
-const ledName=l=>l.kind==='wall'?FACE[l.wall]:l.kind==='wall_run'?'벽 (크기 형식)':l.kind==='floor'?'바닥면':'천장면';
+const ledName=l=>l.kind==='wall'?FACE[l.wall]:l.kind==='wall_run'?'벽 (크기 형식)':l.kind==='wall_arc'?'곡면 벽':l.kind==='floor'?'바닥면':'천장면';
 
 function init(){
  $('#title').value=SPEC.title||'';$('#subtitle').value=SPEC.subtitle||'';$('#vat').value=SPEC.vat==='included'?'included':'excluded';
@@ -115,6 +116,10 @@ function init(){
  $('#addq').addEventListener('click',()=>{let n=1;while(SPEC.quote.some(q=>q.key==='x'+n)||(SPEC.fixtures||[]).some(f=>f.key==='x'+n))n++;
   SPEC.quote.push({key:'x'+n,item:'새 항목',qty:1,unit:'식',unit_price:null});drawQuote();touch();});
  $('#corner').addEventListener('change',e=>{const b=SPEC.led.find(l=>l.wall==='back');if(e.target.checked)b.corner={type:'cabinet_45',cols:1};else delete b.corner;touch();});
+ // 일자 뒤벽 ↔ 곡면 벽. 처음 반지름은 반원보다 조금 완만하게(전개 길이 ÷ 2) 잡는다
+ $('#arc').addEventListener('change',e=>{const l=SPEC.led.find(x=>x.kind==='wall_arc'||(x.kind==='wall'&&x.wall==='back'));
+  if(e.target.checked){l.kind='wall_arc';delete l.wall;delete l.corner;l.radius_mm=Math.ceil(l.cols*l.cabinet_mm[0]/2/100)*100;}
+  else{l.kind='wall';l.wall='back';delete l.radius_mm;}drawLed();touch();});
  $('#save').addEventListener('click',()=>save());
  $('#open').addEventListener('click',()=>{if(save())location.href='index.html?local='+encodeURIComponent(NAME);});
  addEventListener('beforeunload',e=>{if(DIRTY)e.preventDefault();});
@@ -130,11 +135,13 @@ function drawLed(){
    el('td',{className:'n'},grid?numIn(()=>l.cols,v=>l.cols=Math.round(v),'s','열'):''),el('td',{className:'n'},grid?numIn(()=>l.rows,v=>l.rows=Math.round(v),'s','단'):''),
    el('td',{className:'n'},strips?numIn(()=>l.strips,v=>l.strips=Math.round(v),'s','줄 수'):''),
    el('td',{className:'n'},strips?numIn(()=>l.strip_pitch_mm,v=>{l.strip_pitch_mm=v;l.assumed=(l.assumed||[]).filter(x=>x!=='strip_pitch_mm');},'s','띠 간격'):''),
-   el('td',{className:'n'}),el('td',{}));
+   el('td',{className:'n'}),l.kind==='wall_arc'?el('td',{},el('span',{className:'sz'}),el('label',{className:'rowf',style:'gap:6px;font-size:13px;color:var(--mu);margin-top:4px'},'반지름(mm)',numIn(()=>l.radius_mm,v=>l.radius_mm=v,'s','곡면 반지름'))):el('td',{}));
   tb.append(tr);}
  if(fixed)$('#ledhint').textContent='캐비닛 수로 적은 면은 열·단을 고칠 수 있습니다. 크기로 지정한 면(곡면 코너 등)은 사양 파일에서 직접 고쳐야 합니다.';
  const back=SPEC.led.find(l=>l.kind==='wall'&&l.wall==='back');
+ const arc=SPEC.led.find(l=>l.kind==='wall_arc'),alone=back&&!SPEC.led.some(l=>l.kind==='wall'&&l.wall!=='back');
  $('#cornerRow').hidden=!back;if(back)$('#corner').checked=!!back.corner;
+ $('#arcRow').hidden=!(arc||(alone&&!back.corner));$('#arc').checked=!!arc;
 }
 function drawQuote(){
  const tb=$('#quote tbody');tb.replaceChildren();
@@ -171,6 +178,7 @@ function update(){
  $('#cab').textContent=d&&d.cabinets?`LED 캐비닛 ${fmt(d.cabinets)}개`:'';
  for(const tr of $('#led tbody').children){const l=SPEC.led.find(x=>x.id===tr.dataset.id);if(!l.cabinet_mm||!l.cols)continue;
   const n=l.cols*l.rows*(l.kind==='ceiling_strips'?l.strips:1);tr.children[6].textContent=fmt(n);
+  if(l.kind==='wall_arc'){tr.querySelector('.sz').textContent=`전개 ${fmt(l.cols*l.cabinet_mm[0])} × ${fmt(l.rows*l.cabinet_mm[1])}mm`+(l.radius_mm>0?` · ${Math.round(l.cols*l.cabinet_mm[0]/l.radius_mm*180/Math.PI)}°`:'');continue;}
   tr.children[7].textContent=l.kind==='ceiling_strips'?`${fmt(l.cols*l.cabinet_mm[1])} × ${fmt(l.rows*l.cabinet_mm[0])}mm 띠 ${l.strips}줄`:`${fmt(l.cols*l.cabinet_mm[0])} × ${fmt(l.rows*l.cabinet_mm[1])}mm`;}
  for(const tr of $('#quote tbody').children){const r=d&&d.rows.find(x=>x.k===tr.dataset.k);
   tr.querySelector('.amt').textContent=r&&r.p!=null?fmt(r.p):'';const s=tr.querySelector('.qty');if(s)s.textContent=r?fmt(r.qty):'';}

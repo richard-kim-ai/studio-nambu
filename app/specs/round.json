@@ -1,0 +1,71 @@
+{
+  "spec_version": 0,
+  "project": "sample-round",
+  "title": "곡면 벽 예시 (가상 현장)",
+  "subtitle": "원형 LED 벽 형식을 보여 주는 가상 현장입니다. 치수와 금액은 실제 견적이 아닙니다",
+  "vat": "excluded",
+  "room": {
+    "width_mm": 10000,
+    "height_mm": 4200,
+    "lobby_depth_mm": 3500,
+    "back_gap_mm": 800,
+    "source": "assumed"
+  },
+  "led": [
+    {
+      "id": "wall",
+      "kind": "wall_arc",
+      "type": "SMD",
+      "pitch_mm": 2.6,
+      "cabinet_mm": [
+        500,
+        500
+      ],
+      "cols": 20,
+      "rows": 6,
+      "radius_mm": 4000
+    },
+    {
+      "id": "floor",
+      "kind": "floor",
+      "type": "COVER",
+      "pitch_mm": 3.9,
+      "cabinet_mm": [
+        500,
+        500
+      ],
+      "cols": 10,
+      "rows": 5
+    }
+  ],
+  "quote": [
+    {
+      "key": "wall",
+      "item": "곡면 벽 LED",
+      "maps_to": "wall",
+      "unit": "EA",
+      "unit_price": 600000
+    },
+    {
+      "key": "floor",
+      "item": "바닥 LED",
+      "maps_to": "floor",
+      "unit": "EA",
+      "unit_price": 900000
+    },
+    {
+      "key": "mcu",
+      "item": "메인 컨트롤 유닛",
+      "qty": 1,
+      "unit": "EA",
+      "unit_price": 9000000
+    },
+    {
+      "key": "install",
+      "item": "설치 및 셋팅",
+      "qty": 1,
+      "unit": "식",
+      "unit_price": 15000000
+    }
+  ]
+}

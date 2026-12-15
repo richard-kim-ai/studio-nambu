@@ -14,7 +14,7 @@
 | `catalog.js` | 장비 사전: 장비별 이름·단위·기본 수량과, 수량만으로 자리를 정하는 자동 배치 규칙(`autoPlace`) |
 | `quote-import.js` | 견적서 읽기: `.xlsx`(외부 라이브러리 없이 직접 읽음)·붙여넣기·CSV → 품목, LED 면, 캐비닛 규격, 부가세 표기 인식(`extractQuote`), 수량에서 열×단 추정(`suggestGrid`), 스펙 초안 생성(`buildSpec`) |
 | `plan-import.js` | 도면 읽기: DXF(LINE·LWPOLYLINE·POLYLINE·INSERT)에서 캐비닛 격자 찾기(`findGrids`, 선으로만 그린 칸과 띠 반복 포함), 견적 품목과 맞추기(`matchFaces`: 회전된 도면, 45° 코너, 좌·우 한 쌍, 천장 띠 간격) |
-| `home.html` | 시작 화면: 새 현장 만들기, 내 현장 목록(3D 열기·사양 파일 내보내기·삭제), 사양 파일 열기, 예시 현장(서초·남부) |
+| `home.html` | 시작 화면: 새 현장 만들기, 내 현장 목록(3D 열기·사양 파일 내보내기·삭제), 사양 파일 열기, 예시 현장(서초·남부·곡면 벽 가상 현장) |
 | `new.html` | 새 현장 만들기(확인·수정 화면): 견적서 넣기 → 품목 확인 → LED 치수 확인 → 3D 열기 또는 사양 파일 저장. 스펙은 브라우저 저장소에 두고 `index.html?local=<이름>`으로 엽니다 |
 | `edit.html` | 현장 수정(`edit.html?local=<이름>`): 제목·부가세, 공간 크기, LED 면의 열·단, 견적 행(추가·삭제), 조명·특수효과 장비 수량과 단가를 고치고 저장. 아래 막대에 합계와 오류를 바로 보여 줍니다 |
 | `specs/seocho.json` | 서초 스튜디오 장면 스펙 (도면 6종 + 서초스튜디오 LED 견적서 2026-12-14) |
@@ -29,6 +29,7 @@
   - 캐비닛 수 형식: `kind: "wall"` 3개(`wall`: `back`·`left`·`right`)에 `cabinet_mm`, `cols`, `rows`. 뒤벽은 `corner: {"type": "cabinet_45", "cols": 1}`로 양 끝 45° 코너 캐비닛을 둘 수 있음 (서초).
   - 벽 구성: 뒤벽(`wall: "back"`)은 필수, 측면(`left`·`right`)은 선택입니다. 둘 다 있으면 ㄷ자, 한쪽만 있으면 ㄱ자, 없으면 일자. 45° 코너는 ㄷ자에서만 씁니다. 일자는 장비 배치 기준 깊이를 바닥 LED 깊이(없으면 3m)로 둡니다.
   - 크기 형식: `kind: "wall_run"` 1개에 `volume_mm`(볼륨 폭·깊이), `height_mm`, `bottom_mm`(바닥에서 띄운 높이), `seam_mm`(이음 간격). `corner: {"type": "flex_arc", "radius_mm": …, "id": "flex"}`로 곡면 코너 (남부).
+  - 곡면(원형) 형식: `kind: "wall_arc"` 1개에 `cabinet_mm`, `cols`, `rows`, `radius_mm`(반지름). 원호를 따라 캐비닛을 세우며 전개 길이(`cols` × 캐비닛 폭)가 반원(π × 반지름)을 넘을 수 없습니다. 측면벽·코너와 함께 쓰지 않고, 바닥·천장은 직사각형 그대로입니다. 예: `specs/round.json`(가상 현장). 수정 화면에서 일자 구성의 전면을 곡면으로 바꿀 수 있습니다
   - 천장: `ceiling_strips`(캐비닛 띠 반복) 또는 `ceiling_blocks`(`size_mm`, `grid`, `centers_mm`, `height_mm`).
   - 바닥: `cabinet_mm`·`cols`·`rows` 또는 `size_mm`·`seam_mm`. `center_z_mm`이 없으면 오픈면에 맞춤.
 - `quote[]`: 견적 행. `maps_to`가 LED 면(또는 코너) id면 그 면의 켜기/끄기와 이어짐. `qty`가 없으면 수량은 그 면의 캐비닛 수로 계산되고(수량 × `unit_price`), `qty`를 적으면 그 값(예: 1식). `unit_price: null`은 금액 미정.
