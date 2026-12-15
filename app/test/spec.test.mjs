@@ -97,3 +97,40 @@ test('잘못된 좌표·마감·가구·시점은 거절한다', () => {
   const e = validate(s).join();
   assert.match(e, /positions_mm/); assert.match(e, /room\.finish/); assert.match(e, /sofa/); assert.match(e, /entry/);
 });
+
+test('장비 사전: 기본 수량의 자동 배치는 기존 고정 배치와 같다', async () => {
+  const { autoPlace, autoTargets, fixtureCount } = await import('../catalog.js');
+  const g = { X: v => v, Z: v => v, H: 3, HD: 2, ZF: 6 };
+  const mh = autoPlace('mh', 18, g);
+  assert.equal(mh.length, 18);
+  near(mh[0][0], -2.8); near(mh[7][0], 2.8); near(mh[3][0], -2.8 + 3 * .8); near(mh[0][2], 2.48);
+  near(mh[8][0], -3.7); near(mh[8][2], -1.6); near(mh[12][2], 1.6); near(mh[13][0], 3.7);
+  assert.deepEqual(autoPlace('par', 6, g).map(p => p[0]), [-2.4, -1.6, -.8, .8, 1.6, 2.4]);
+  near(autoPlace('cob', 12, g)[5][0], -2.75 + 5 * .5);
+  near(autoPlace('dome', 6, g)[2][0], -.5);
+  assert.deepEqual(autoPlace('bar', 4, g).map(p => p[0]), [-1.5, -.5, .5, 1.5]);
+  const pan = autoPlace('panel', 12, g);
+  assert.equal(pan.length, 6); near(pan[2][0], -2.65); near(pan[2][2], 2.94); near(pan[3][0], 1.55);
+  assert.deepEqual(autoPlace('fog', 2, g).map(p => p[0]), [-3, 3]);
+  assert.deepEqual(autoPlace('haze', 1, g), [[3.4, .15, 5.5]]);
+  assert.equal(autoTargets('par', 6, g).length, 6);
+  assert.equal(fixtureCount(load('seocho'), 'mh'), 18);
+  assert.equal(fixtureCount(load('nambu'), 'panel'), 12);
+});
+
+test('장비 수량을 바꾸면 자리 수·표기·금액이 함께 바뀐다', async () => {
+  const { autoPlace, fixtureCount } = await import('../catalog.js');
+  const g = { X: v => v, Z: v => v, H: 3, HD: 2, ZF: 6 };
+  for (const k of ['mh', 'par', 'cob', 'dome', 'bar', 'haze', 'fog'])
+    for (const n of [0, 1, 2, 3, 7, 10, 24]) assert.equal(autoPlace(k, n, g).length, n, `${k} ${n}`);
+  for (const n of [0, 1, 2, 5, 12, 13]) assert.equal(autoPlace('panel', n, g).length, Math.ceil(n / 2));
+  const s = load('seocho');
+  s.fixtures = [{ key: 'mh', qty: 10, unit_price: 800000 }, { key: 'par', qty: 0 }];
+  const d = derive(s);
+  assert.equal(fixtureCount(s, 'mh'), 10);
+  assert.equal(d.fixtures.mh.q, '10EA'); assert.equal(d.fixtures.mh.p, 8000000);
+  assert.equal(d.fixtures.par.q, '0EA');
+  assert.equal(d.total, 284027850 + 8000000);
+  s.fixtures[0].positions_mm = [[0, 0, 0]];
+  assert.match(validate(s).join(), /좌표 수/);
+});

@@ -5,6 +5,8 @@
 //  - 천장: "ceiling_strips"(띠 반복) 또는 "ceiling_blocks"(블록 중심 좌표)
 //  - 바닥: 캐비닛 수(cols·rows) 또는 크기(size_mm)
 
+import { BY_KEY, fixtureCount } from './catalog.js';
+
 const fmt = n => (n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR'));
 const mm = n => fmt(Math.round(n));
 const pos = v => Number.isFinite(v) && v > 0;
@@ -77,6 +79,12 @@ export function validate(spec) {
   for (const f of spec.fixtures || []) {
     need(f.key && !keys.has(f.key), `장비 key가 없거나 견적 행과 중복됩니다: ${f.key}`);
     keys.add(f.key);
+    need(f.qty === undefined || (Number.isInteger(f.qty) && f.qty >= 0), `${f.key}: qty는 0 이상의 정수여야 합니다`);
+    need(f.unit_price === undefined || f.unit_price === null || (Number.isFinite(f.unit_price) && f.qty !== undefined), `${f.key}: unit_price는 숫자여야 하고 qty와 함께 적어야 합니다`);
+    if (f.qty !== undefined && Array.isArray(f.positions_mm)) {
+      const per = f.key === 'panel' ? 2 : 1, n = f.positions_mm.length;
+      need(f.qty <= n * per && f.qty > (n - 1) * per, `${f.key}: qty(${f.qty})와 positions_mm 좌표 수(${n})가 맞지 않습니다`);
+    }
     for (const k of ['positions_mm', 'targets_mm']) need(f[k] === undefined || (Array.isArray(f[k]) && f[k].length > 0 && f[k].every(isXYZ)), `${f.key}: ${k}는 [x, y, z](mm) 좌표 목록이어야 합니다`);
   }
   // 공간 마감 · 가구 · 리깅 · 시점 (모두 선택 항목)
@@ -205,7 +213,13 @@ export function derive(spec) {
   const keys = { left: K(seg.left), front: K(seg.front), right: K(seg.right), corner: K(seg.corner), ceil: C.key && K(C.key), floor: F.key && K(F.key) };
   const roleByKey = {};
   for (const id in role) roleByKey[K(id)] ??= role[id];
-  const fixtures = Object.fromEntries((spec.fixtures || []).map(f => [f.key, { n: f.item, s: f.spec, q: f.qty_label, p: f.price ?? null }]));
+  // 장비: 수량은 qty → 좌표 수 → 장비 사전 기본값. 금액은 qty × unit_price, 없으면 price(일식 금액)
+  const fixtures = Object.fromEntries((spec.fixtures || []).map(f => {
+    const qty = fixtureCount(spec, f.key), e = BY_KEY[f.key];
+    const q = f.qty_label ?? (qty != null && e ? `${qty}${e.unit}` : undefined);
+    const p = f.unit_price != null && f.qty != null ? f.qty * f.unit_price : f.price ?? null;
+    return [f.key, { n: f.item, s: f.spec, q, p, qty }];
+  }));
   const total = rows.reduce((a, r) => a + (r.p || 0), 0) + Object.values(fixtures).reduce((a, f) => a + (f.p || 0), 0);
   const supply = spec.vat === 'included' ? Math.round(total / 1.1) : total;
   const vat = spec.vat === 'included' ? total - supply : Math.round(total * 0.1);
