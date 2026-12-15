@@ -69,6 +69,7 @@ details ul{padding-left:18px;margin:8px 0}details li{margin:4px 0}
  </div>
  <aside id="panel">
   <a href="home.html" style="display:inline-block;color:var(--mu);font-size:13px;margin-bottom:8px">← 현장 목록</a>
+  <a id="editLink" href="#" hidden style="color:var(--mu);font-size:13px;margin:0 0 8px 12px">현장 수정</a>
   <h1 id="ttl">LED 볼륨 3D 시뮬레이션</h1>
   <p class="sub" id="subttl"></p>
 
@@ -167,6 +168,7 @@ const SPEC_NAME=(new URLSearchParams(location.search).get('spec')||'seocho').rep
 let SPEC,DV;
 // ?local=<이름>이면 '새 현장 만들기'(new.html)가 이 브라우저에 저장해 둔 스펙을 연다
 const LOCAL=new URLSearchParams(location.search).get('local');
+if(LOCAL!=null){const a=document.getElementById('editLink');a.href='edit.html?local='+encodeURIComponent(LOCAL);a.hidden=false;}
 try{if(LOCAL!=null){const t=localStorage.getItem('sim-spec:'+LOCAL);if(!t)throw new Error(`이 브라우저에 저장된 '${LOCAL}' 스펙이 없습니다`);SPEC=JSON.parse(t);}
  else{const r=await fetch(`specs/${SPEC_NAME}.json`,{cache:'no-store'});if(!r.ok)throw new Error(`specs/${SPEC_NAME}.json을 찾을 수 없습니다 (${r.status})`);SPEC=await r.json();}DV=derive(SPEC);}
 catch(e){$('#load').textContent='장면 스펙을 불러오지 못했습니다: '+e.message;throw e;}
