@@ -141,7 +141,7 @@ details ul{padding-left:18px;margin:8px 0}details li{margin:4px 0}
    <summary>배치 기준과 가정</summary>
    <ul id="assume">
     <li>'LED만 보기'는 LED 5개 면만 켜고 조명·특수효과·트러스·촬영·송출 장비를 모두 끄고 숨깁니다. '끈 장비는 화면에서 숨기기'를 켜 두면 개별로 끈 장비도 화면에서 사라집니다.</li>
-    <li>조명(<span id="fxn">무빙헤드 18, PAR 6, LED 바 4, COB 12, 짐볼 6, 화이트 패널 12</span>), 헤이저·포그, 카메라 8대와 송출 장비는 견적 외 제안 옵션입니다. 볼륨 밖 트러스와 측면 파이프에 달아 천장 LED를 가리지 않게 배치했습니다.</li>
+    <li>조명(<span id="fxn">무빙헤드 18, PAR 6, LED 바 4, COB 12, 짐볼 6, 화이트 패널 12</span>), 헤이저·포그, 카메라 <span id="camn">8</span>대와 송출 장비는 견적 외 제안 옵션입니다. 볼륨 밖 트러스와 측면 파이프에 달아 천장 LED를 가리지 않게 배치했습니다.</li>
    </ul>
   </details>
  </aside>
@@ -183,10 +183,10 @@ const X=v=>{const x=fitAxis(v,SX,SX0);return Math.sign(x)*Math.min(Math.abs(x),H
 // 스펙에 좌표(mm, 볼륨 중심 원점 · y는 바닥에서 높이)가 있으면 그대로 쓰고, 없으면 기본 배치를 쓴다
 const FXS=Object.fromEntries((SPEC.fixtures||[]).map(f=>[f.key,f])),M=a=>a.map(v=>v/1000),RIG=SPEC.rig||{};
 // 장비 수량과 자리: 좌표가 없으면 장비 사전의 자동 배치 규칙으로 수량만큼 놓는다
-const CNT=k=>fixtureCount(SPEC,k),GEO={X,Z,H,HD,ZF};
+const CNT=k=>fixtureCount(SPEC,k),GEO={X,Z,H,HD,ZF},NCAM=Math.max(0,Math.min(8,CNT('cam'))),NTX=CNT('tx'); // 카메라 대수(0~8)·송출 장비 유무
 const place=(k,field='positions_mm')=>FXS[k]?.[field]?FXS[k][field].map(M):field==='targets_mm'?autoTargets(k,CNT(k),GEO):autoPlace(k,CNT(k),GEO);
 document.title=`${SPEC.title} 3D 시뮬레이션`;$('#ttl').textContent=document.title;
-$('#subttl').textContent=`${SPEC.subtitle?SPEC.subtitle+' · ':''}${DV.cabinets?`LED 캐비닛 ${DV.cabinets}개 · `:''}카메라 8대`;
+$('#subttl').textContent=`${SPEC.subtitle?SPEC.subtitle+' · ':''}${DV.cabinets?`LED 캐비닛 ${DV.cabinets}개 · `:''}${NCAM?`카메라 ${NCAM}대`:'카메라 없음'}`;
 $('#assume').insertAdjacentHTML('afterbegin',DV.notes.map(t=>`<li>${t}</li>`).join(''));
 $('#fxn').textContent=[['무빙헤드','mh'],['PAR','par'],['LED 바','bar'],['COB','cob'],['짐볼','dome'],['화이트 패널','panel']].map(([n,k])=>`${n} ${CNT(k)}`).join(', ');
 $('#totlab').textContent=SPEC.vat==='included'?'합계 · VAT 포함':'합계 · VAT 별도';
@@ -199,7 +199,7 @@ for(const k of LEDK)S.on[k]=1;
 const OPT='견적 외 제안 옵션';
 const LEDC={front:'#47dccb',left:'#5fe3a0',right:'#5fe3a0',side:'#5fe3a0',ceil:'#6a8cff',floor:'#b07cff'};
 const EQ=[...DV.rows.filter(r=>r.led).map(r=>({...r,c:LEDC[r.role]})),
- ...CATALOG.map(e=>({k:e.k,n:e.n,s:OPT+(e.note?' · '+e.note:''),q:`${CNT(e.k)}${e.unit}`,p:null,c:e.c}))]
+ ...CATALOG.map(e=>({k:e.k,n:e.n,s:OPT+(e.note?' · '+e.note.replace('카메라 8대',`카메라 ${NCAM}대`):''),q:`${CNT(e.k)}${e.unit}`,p:null,c:e.c}))]
  // 스펙의 fixtures에 있는 장비는 그 규격·수량 표기·금액을 쓴다
  .map(e=>{const f=DV.fixtures[e.k];return f?{...e,n:f.n||e.n,s:f.s||e.s,q:f.q||e.q,p:f.p}:e;});
 const EXTRA=DV.rows.filter(r=>!r.led);
@@ -538,7 +538,7 @@ for(const [y,k] of[[.05,1],[.22,.6],[.42,.3]]){const m=plane(2*SX+.135,D+.8,gfMa
 sec(null);
 /* ---------- 촬영 · 송출 장비 (로비) — 카메라 8대, 실시간 피드 ---------- */
 const BG=new THREE.Group();BG.position.z=RIG.lobby_shift_mm!=null?RIG.lobby_shift_mm/1000:DZL;scene.add(BG);const CG=new THREE.Group(),TG=new THREE.Group();BG.add(CG,TG);let BGc=CG; // CG 촬영, TG 송출
-const BCS={pgm:0,pvw:1,auto:true,next:5};
+const BCS={pgm:0,pvw:1,auto:true,next:5};if(CNT('cam')<2)BCS.pvw=0;
 const blk=new THREE.MeshStandardMaterial({color:0x0e0f12,roughness:.42,metalness:.35});
 const alu=new THREE.MeshStandardMaterial({color:0xaeb2b8,roughness:.32,metalness:.85});
 const carb=new THREE.MeshStandardMaterial({color:0x202226,roughness:.28,metalness:.45});
@@ -592,7 +592,10 @@ const CAMDEF=[
  {n:7,name:'천정 짐벌 R',type:'hang',p:[2.0,2.4,3.7],aim:t=>[1.9,.45,-.4+Math.cos(t*.25)*.9]},
  {n:8,name:'하이앵글 와이드',type:'tall',p:[-2.6,2.2,4.95],aim:t=>[.6,.15,-.5],fov:56}];
 const pole=[1.35,3.62];
-for(const d of CAMDEF){const c=cineCam(d.n,d);c.g.position.set(...d.p);
+// 스펙의 카메라 대수만큼 CAM1부터 세운다. 0대여도 송출 화면용으로 1대는 만들어 두고 숨긴다
+const CAMS=CAMDEF.slice(0,Math.max(1,NCAM)),hasPole=CAMS.some(d=>d.type==='pole'),hasSlider=CAMS.some(d=>d.type==='slider');
+document.getElementById('camn').textContent=NCAM;document.querySelectorAll('#camv button').forEach(b=>{b.hidden=+b.dataset.c>=NCAM;});
+for(const d of CAMS){const c=cineCam(d.n,d);c.g.position.set(...d.p);
  if(d.type==='tripod')tripod(d.p[0],d.p[2],d.p[1]-.07,.55);
  if(d.type==='tall'){tripod(d.p[0],d.p[2],d.p[1]-.07,.6);rod([d.p[0],.6,d.p[2]],[d.p[0],d.p[1]-.3,d.p[2]],.022,alu);}
  if(d.type==='stand'){gimbal(c);tripod(d.p[0],d.p[2],d.p[1]-.32,.38);rod([d.p[0],d.p[1]-.42,d.p[2]],[d.p[0],d.p[1]-.12,d.p[2]],.018,blk);}
@@ -600,12 +603,12 @@ for(const d of CAMDEF){const c=cineCam(d.n,d);c.g.position.set(...d.p);
  if(d.type==='hang'){gimbal(c,true);rod([d.p[0],H-.3,d.p[2]],[d.p[0],d.p[1]+.2,d.p[2]],.022,alu);}
  if(d.type==='slider'){c.slider=true;}}
 // 멀티암 C스탠드 폴
-rod([pole[0],0,pole[1]],[pole[0],2.45,pole[1]],.022,alu);
-for(let k=0;k<3;k++){const a=k*PI*2/3;rod([pole[0],.25,pole[1]],[pole[0]+Math.cos(a)*.42,0,pole[1]+Math.sin(a)*.42],.014,alu);}
+if(hasPole){rod([pole[0],0,pole[1]],[pole[0],2.45,pole[1]],.022,alu);
+for(let k=0;k<3;k++){const a=k*PI*2/3;rod([pole[0],.25,pole[1]],[pole[0]+Math.cos(a)*.42,0,pole[1]+Math.sin(a)*.42],.014,alu);}}
 // 슬라이더 레일
-for(const dz of[-.05,.05])rod([-.75,.2,2.9+dz],[.75,.2,2.9+dz],.016,carb);
-for(const x of[-.78,.78]){bAdd(box(.06,.04,.2,blk),[x,.2,2.9]);rod([x,.18,2.84],[x,0,2.78],.012,alu);rod([x,.18,2.96],[x,0,3.02],.012,alu);}
-const carriage=new THREE.Group();BGc.add(carriage);carriage.add(box(.2,.025,.18,blk));
+if(hasSlider){for(const dz of[-.05,.05])rod([-.75,.2,2.9+dz],[.75,.2,2.9+dz],.016,carb);
+for(const x of[-.78,.78]){bAdd(box(.06,.04,.2,blk),[x,.2,2.9]);rod([x,.18,2.84],[x,0,2.78],.012,alu);rod([x,.18,2.96],[x,0,3.02],.012,alu);}}
+const carriage=new THREE.Group();BGc.add(carriage);carriage.visible=hasSlider;carriage.add(box(.2,.025,.18,blk));
 const knob=cylM(.025,.03,redA,12);knob.position.set(.07,.025,.06);carriage.add(knob);
 const ballH=new THREE.Mesh(new THREE.SphereGeometry(.035,12,10),blk);ballH.position.y=.05;carriage.add(ballH);
 
@@ -621,7 +624,7 @@ function monitor(w,h,pos,ry,mat,stand=true){const g=new THREE.Group();g.position
  return sc;}
 // 멀티뷰 셰이더 (8분할, PGM 빨강 · PVW 초록 테두리)
 const mvLab=txtTex(1024,288,(c,w,h)=>{c.clearRect(0,0,w,h);c.font=`500 22px ${FONT}`;c.textBaseline='bottom';
- CAMDEF.forEach((d,i)=>{const x=(i%4)*w/4,y=Math.floor(i/4)*h/2+h/2;c.fillStyle='rgba(0,0,0,.55)';c.fillRect(x+6,y-34,c.measureText(`CAM${d.n} ${d.name}`).width+16,28);c.fillStyle='#fff';c.fillText(`CAM${d.n} ${d.name}`,x+14,y-9);});});
+ CAMS.forEach((d,i)=>{const x=(i%4)*w/4,y=Math.floor(i/4)*h/2+h/2;c.fillStyle='rgba(0,0,0,.55)';c.fillRect(x+6,y-34,c.measureText(`CAM${d.n} ${d.name}`).width+16,28);c.fillStyle='#fff';c.fillText(`CAM${d.n} ${d.name}`,x+14,y-9);});});
 const mvU={uPgm:{value:0},uPvw:{value:1},uNo:{value:0},lab:{value:mvLab}};
 cams.forEach((c,i)=>mvU['t'+i]={value:c.rt.texture});
 const mvMat=new THREE.ShaderMaterial({uniforms:mvU,toneMapped:false,vertexShader:VS,fragmentShader:`uniform sampler2D t0,t1,t2,t3,t4,t5,t6,t7,lab;uniform float uPgm,uPvw,uNo;varying vec2 vUv;
@@ -634,8 +637,9 @@ void main(){vec2 g=vec2(vUv.x*4.,(1.-vUv.y)*2.);vec2 id=floor(g),q=fract(g);int 
  #include <colorspace_fragment>
 }`});
 const noSig=txtTex(400,225,(c,w,h)=>{const cols=['#c0c0c0','#c0c000','#00c0c0','#00c000','#c000c0','#c00000','#0000c0'];cols.forEach((k,i)=>{c.fillStyle=k;c.fillRect(i*w/7,0,w/7+1,h*.7);});c.fillStyle='#111';c.fillRect(0,h*.7,w,h*.3);c.fillStyle='#fff';c.font=`700 30px ${FONT}`;c.textAlign='center';c.fillText('NO SIGNAL',w/2,h*.9);});
+for(let i=cams.length;i<8;i++)mvU['t'+i]={value:noSig}; // 카메라가 없는 칸은 NO SIGNAL
 const pgmMat=new THREE.MeshBasicMaterial({map:cams[0].rt.texture,toneMapped:false});
-const pvwMat=new THREE.MeshBasicMaterial({map:cams[1].rt.texture,toneMapped:false});
+const pvwMat=new THREE.MeshBasicMaterial({map:cams[Math.min(1,cams.length-1)].rt.texture,toneMapped:false});
 const label=(txt,col,pos,ry=0)=>{const m=plane(.2,.05,new THREE.MeshBasicMaterial({map:txtTex(160,40,(c,w,h)=>{c.fillStyle=col;c.fillRect(0,0,w,h);c.fillStyle='#fff';c.font=`700 24px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,w/2,h/2+1);}),toneMapped:false}));m.position.set(...pos);m.rotation.y=ry;BGc.add(m);};
 feeds.push(monitor(.62,.35,[-.72,1.06,DZ-.12],.18,pvwMat));label('PVW','#1f8a3a',[-.74,1.27,DZ-.1],.18);
 feeds.push(monitor(.7,.39,[0,1.08,DZ-.16],0,pgmMat));label('PGM','#c4161c',[0,1.31,DZ-.14]);
@@ -669,7 +673,7 @@ bAdd(box(.74,.22,.07,blk),[0,2.3,DZ-.1]);{const p=plane(.7,.19,onAirM);p.positio
 rod([-.3,2.41,DZ-.1],[-.3,H,DZ-.1],.006,steel);rod([.3,2.41,DZ-.1],[.3,H,DZ-.1],.006,steel);
 // 바닥 케이블 (각 카메라 → 데스크)
 {const cabM=new THREE.MeshStandardMaterial({color:0x08090a,roughness:.6});
- for(const d of CAMDEF){if(d.type==='hang')continue;const sx=d.type==='pole'?pole[0]:d.p[0],sz=d.type==='pole'?pole[1]:d.p[2];
+ for(const d of CAMS){if(d.type==='hang')continue;const sx=d.type==='pole'?pole[0]:d.p[0],sz=d.type==='pole'?pole[1]:d.p[2];
   const pts=[new V(sx,.012,sz),new V(sx*.7+Math.sin(d.n)*.2,.012,(sz+DZ)/2+.2),new V(.2*d.n-.9,.012,DZ-.2),new V(.2*d.n-.9,.4,DZ+.3)];
   BGc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.009,5),cabM));}}
 let feedK=0,frameN=0;
@@ -807,13 +811,13 @@ const LIGHTK=['mh','par','bar','cob','dome','panel'];
 mhs.forEach(m=>{m.beam.userData.dyn=m.spot.userData.dyn=1;});GFL.forEach(m=>m.userData.dyn=1);
 function applyVis(){const hide=$('#hideoff').checked,show=k=>!hide||!!S.on[k];
  for(const k in PARTS){const v=k==='rig'?(!hide||LIGHTK.some(x=>S.on[x])):show(k);PARTS[k].forEach(o=>{if(!v)o.visible=false;else if(!o.userData.dyn)o.visible=true;});}
- CG.visible=show('cam')&&!!S.on.cam;TG.visible=show('tx')&&!!S.on.tx;}
-$('#hideoff').addEventListener('change',applyVis);
+ CG.visible=NCAM>0&&show('cam')&&!!S.on.cam;TG.visible=NTX>0&&show('tx')&&!!S.on.tx;}
+$('#hideoff').addEventListener('change',applyVis);if(!NCAM||!NTX)applyVis(); // 스펙에서 뺀 촬영·송출 장비는 처음부터 숨긴다
 $('#ledonly').addEventListener('click',()=>{EQ.forEach(e=>setOn(e.k,LEDK.includes(e.k)?1:0));$('#hideoff').checked=true;applyVis();});
 $('#eq').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b||!b.dataset.k)return;setOn(b.dataset.k,!S.on[b.dataset.k]);});
 $('#allon').addEventListener('click',()=>EQ.forEach(e=>setOn(e.k,1)));
 $('#alloff').addEventListener('click',()=>EQ.forEach(e=>setOn(e.k,0)));
-function setCutUI(){const P=cams[BCS.pgm].def,Q=cams[BCS.pvw].def;$('#cutinfo').textContent=`PGM CAM${P.n} ${P.name} · PVW CAM${Q.n} ${Q.name}`;
+function setCutUI(){const P=cams[BCS.pgm].def,Q=cams[BCS.pvw].def;$('#cutinfo').textContent=NCAM?`PGM CAM${P.n} ${P.name} · PVW CAM${Q.n} ${Q.name}`:'이 현장에는 카메라가 없습니다';
  document.querySelectorAll('#camv button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.c===BCS.pgm));}
 $('#camv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.c;
  if(i!==BCS.pgm){BCS.pvw=BCS.pgm;BCS.pgm=i;}BCS.next=clock.elapsedTime+8;setCutUI();

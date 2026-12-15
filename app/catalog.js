@@ -1,6 +1,6 @@
 // 장비 사전: 장비 종류별 이름·단위·기본 수량과, 수량만으로 자리를 정하는 자동 배치 규칙.
 // 브라우저와 Node 양쪽에서 쓴다 (DOM·three.js 의존 없음).
-//  - note: 규격 표기에 덧붙는 설명,  fixed: 수량을 바꿔도 3D 구성이 바뀌지 않는 묶음 장비(촬영·송출)
+//  - note: 규격 표기에 덧붙는 설명,  fixed: 자리가 정해진 묶음 장비(촬영·송출). 수량은 0~max만 받는다: 카메라는 CAM1부터 그 대수만큼, 송출은 있음(1)·없음(0)
 export const CATALOG = [
   { k: 'mh', n: '무빙 헤드 빔스팟', unit: 'EA', qty: 18, c: '#ffffff' },
   { k: 'par', n: 'PAR 라이트', unit: 'EA', qty: 6, c: '#ff6fa8' },
@@ -10,8 +10,8 @@ export const CATALOG = [
   { k: 'panel', n: '화이트 패널', unit: 'EA', qty: 12, c: '#e8f2ff' },
   { k: 'haze', n: '헤이저 머신', unit: 'EA', qty: 1, c: '#c9d3e0' },
   { k: 'fog', n: '포그 머신', unit: 'EA', qty: 2, c: '#c9d3e0' },
-  { k: 'cam', n: '촬영 장비', unit: '대', qty: 8, c: '#ff4d4d', fixed: true, note: '카메라 8대 · 짐벌 · 슬라이더 · 멀티암' },
-  { k: 'tx', n: '송출 장비', unit: '식', qty: 1, c: '#ff9a3c', fixed: true, note: '스위처 · PVW/PGM/멀티뷰 · 랙 · ON AIR' },
+  { k: 'cam', n: '촬영 장비', unit: '대', qty: 8, max: 8, c: '#ff4d4d', fixed: true, note: '카메라 8대 · 짐벌 · 슬라이더 · 멀티암' },
+  { k: 'tx', n: '송출 장비', unit: '식', qty: 1, max: 1, c: '#ff9a3c', fixed: true, note: '스위처 · PVW/PGM/멀티뷰 · 랙 · ON AIR' },
 ];
 export const BY_KEY = Object.fromEntries(CATALOG.map(e => [e.k, e]));
 // 한 자리에 여러 대가 놓이는 장비 (패널은 스탠드 하나에 2장)
