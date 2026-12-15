@@ -11,6 +11,9 @@ const pos = v => Number.isFinite(v) && v > 0;
 const posInt = v => Number.isInteger(v) && v > 0;
 const pair = (a, ok = pos) => Array.isArray(a) && a.length === 2 && ok(a[0]) && ok(a[1]);
 
+const FINISHES = ['studio_black', 'wood_marble'], FURNITURE = ['bench_u'];
+const isXYZ = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+
 export function validate(spec) {
   const err = [];
   const need = (c, m) => { if (!c) err.push(m); };
@@ -74,6 +77,20 @@ export function validate(spec) {
   for (const f of spec.fixtures || []) {
     need(f.key && !keys.has(f.key), `장비 key가 없거나 견적 행과 중복됩니다: ${f.key}`);
     keys.add(f.key);
+    for (const k of ['positions_mm', 'targets_mm']) need(f[k] === undefined || (Array.isArray(f[k]) && f[k].length > 0 && f[k].every(isXYZ)), `${f.key}: ${k}는 [x, y, z](mm) 좌표 목록이어야 합니다`);
+  }
+  // 공간 마감 · 가구 · 리깅 · 시점 (모두 선택 항목)
+  const fin = spec.room && spec.room.finish;
+  need(fin === undefined || FINISHES.includes(fin), `room.finish는 ${FINISHES.join(" · ")} 중 하나여야 합니다 (${fin})`);
+  for (const f of spec.furniture || []) need(FURNITURE.includes(f.type), `지원하지 않는 가구 종류입니다: ${f.type}`);
+  const rig = spec.rig || {};
+  need(rig.truss_z_mm === undefined || (Array.isArray(rig.truss_z_mm) && rig.truss_z_mm.every(Number.isFinite)), 'rig.truss_z_mm은 숫자 목록이어야 합니다');
+  for (const k of ['pipe_x_mm', 'lobby_shift_mm']) need(rig[k] === undefined || Number.isFinite(rig[k]), `rig.${k}는 숫자여야 합니다`);
+  const vkeys = new Set();
+  for (const v of spec.views || []) {
+    need(v.key && v.label && !vkeys.has(v.key), `시점 key·label이 없거나 중복됩니다: ${v.key}`);
+    vkeys.add(v.key);
+    need(isXYZ(v.position_mm) && isXYZ(v.target_mm), `${v.key}: position_mm과 target_mm은 [x, y, z](mm)여야 합니다`);
   }
   return err;
 }

@@ -4,7 +4,11 @@
   "title": "스튜디오 남부 LED",
   "subtitle": "LED 배치도(벽 6,400 × 4,480mm)와 견적서 1페이지 기준",
   "vat": "excluded",
-  "room": { "width_mm": 6400, "height_mm": 3400, "lobby_depth_mm": 3100, "back_gap_mm": 90 },
+  "room": { "width_mm": 6400, "height_mm": 3400, "lobby_depth_mm": 3100, "back_gap_mm": 90, "finish": "wood_marble" },
+  "furniture": [
+    { "type": "bench_u", "gap_mm": { "side": 450, "back": 350 }, "corner_mm": 750, "front_inset_mm": 200 }
+  ],
+  "rig": { "truss_z_mm": [2405, 3655], "pipe_x_mm": 2600, "lobby_shift_mm": -45 },
   "led": [
     { "id": "wall", "kind": "wall_run", "type": "LED", "pitch_mm": 2,
       "volume_mm": [6220, 4390], "height_mm": 2240, "bottom_mm": 950, "seam_mm": [500, 560],
@@ -31,16 +35,34 @@
     { "key": "setup", "item": "시스템 셋팅", "qty": 1, "unit": "식", "unit_price": 1800000, "spec": "맵핑 · 색감/해상도 캘리브레이션" }
   ],
   "fixtures": [
-    { "key": "mh", "spec": "LED beam spot 230W", "qty_label": "18EA", "price": 14400000 },
-    { "key": "par", "spec": "200W · 컬러 워시", "qty_label": "6EA", "price": 1020000 },
-    { "key": "bar", "spec": "무대 엣지 라인", "qty_label": "4EA", "price": 1000000 },
-    { "key": "cob", "spec": "200W · High CRI", "qty_label": "12EA", "price": 3600000 },
-    { "key": "dome", "spec": "확산형 소프트 돔", "qty_label": "6EA", "price": 3600000 },
-    { "key": "panel", "spec": "인물/뷰티 보조광", "qty_label": "12EA", "price": 3360000 },
-    { "key": "haze", "spec": "1500W · 전용 액상 포함", "qty_label": "1EA", "price": 657000 },
-    { "key": "fog", "spec": "2000W · 전용 액상 포함", "qty_label": "2EA", "price": 625000 },
+    { "key": "mh", "spec": "LED beam spot 230W", "qty_label": "18EA", "price": 14400000,
+      "positions_mm": [[-2800, 2780, 2335],[-2000, 2780, 2335],[-1200, 2780, 2335],[-400, 2780, 2335],[400, 2780, 2335],[1200, 2780, 2335],[2000, 2780, 2335],[2800, 2780, 2335],[-2600, 3080, -1645],[-2600, 3080, -845],[-2600, 3080, -45],[-2600, 3080, 755],[-2600, 3080, 1555],[2600, 3080, -1645],[2600, 3080, -845],[2600, 3080, -45],[2600, 3080, 755],[2600, 3080, 1555]] },
+    { "key": "par", "spec": "200W · 컬러 워시", "qty_label": "6EA", "price": 1020000,
+      "positions_mm": [[-2400, 2800, 2475],[-1600, 2800, 2475],[-800, 2800, 2475],[800, 2800, 2475],[1600, 2800, 2475],[2400, 2800, 2475]],
+      "targets_mm": [[-2400, 500, 455],[-2350, 500, -945],[-1000, 500, -1545],[1000, 500, -1545],[2350, 500, -945],[2400, 500, 455]] },
+    { "key": "bar", "spec": "무대 엣지 라인", "qty_label": "4EA", "price": 1000000,
+      "positions_mm": [[-1500, 50, 2215],[-500, 50, 2215],[500, 50, 2215],[1500, 50, 2215]] },
+    { "key": "cob", "spec": "200W · High CRI", "qty_label": "12EA", "price": 3600000,
+      "positions_mm": [[-2750, 2780, 3655],[-2250, 2780, 3655],[-1750, 2780, 3655],[-1250, 2780, 3655],[-750, 2780, 3655],[-250, 2780, 3655],[250, 2780, 3655],[750, 2780, 3655],[1250, 2780, 3655],[1750, 2780, 3655],[2250, 2780, 3655],[2750, 2780, 3655]] },
+    { "key": "dome", "spec": "확산형 소프트 돔", "qty_label": "6EA", "price": 3600000,
+      "positions_mm": [[-2500, 2780, 3005],[-1500, 2780, 3005],[-500, 2780, 3005],[500, 2780, 3005],[1500, 2780, 3005],[2500, 2780, 3005]] },
+    { "key": "panel", "spec": "인물/뷰티 보조광", "qty_label": "12EA", "price": 3360000,
+      "positions_mm": [[-1550, 0, 2905],[-2100, 0, 3025],[-2650, 0, 3145],[1550, 0, 2905],[2100, 0, 3025],[2650, 0, 3145]] },
+    { "key": "haze", "spec": "1500W · 전용 액상 포함", "qty_label": "1EA", "price": 657000,
+      "positions_mm": [[2750, 150, 5005]] },
+    { "key": "fog", "spec": "2000W · 전용 액상 포함", "qty_label": "2EA", "price": 625000,
+      "positions_mm": [[-2320, 0, 2275],[2320, 0, 2275]] },
     { "key": "cam", "spec": "카메라 8대 · 짐벌 · 슬라이더 · 멀티암 · 스탠드", "qty_label": "8대", "price": null },
     { "key": "tx", "spec": "스위처 · PVW/PGM/멀티뷰 · 대형 TV · 랙 · ON AIR", "qty_label": "1식", "price": null }
+  ],
+  "views": [
+    { "key": "entry", "label": "입구 (사진 각도)", "position_mm": [400, 1650, 6555], "target_mm": [0, 1300, -645] },
+    { "key": "seat", "label": "벤치 착석", "position_mm": [-2300, 1150, 1055], "target_mm": [1200, 1750, -1645] },
+    { "key": "center", "label": "중앙", "position_mm": [0, 1600, 1555], "target_mm": [0, 1500, -2245] },
+    { "key": "bench", "label": "벤치·코너 LED", "position_mm": [1500, 1700, 2055], "target_mm": [-2000, 550, -1345] },
+    { "key": "top", "label": "평면 (배치도)", "position_mm": [10, 13500, 1555], "target_mm": [0, 0, 1455] },
+    { "key": "studio", "label": "촬영 세팅", "position_mm": [-2700, 2350, 6855], "target_mm": [600, 900, 2555] },
+    { "key": "desk", "label": "송출 데스크", "position_mm": [200, 1550, 6255], "target_mm": [0, 1050, 4555] }
   ],
   "source": { "plan": "LED배치도1.pdf", "quote": "견적서 1페이지", "checked": true,
     "note": "손으로 만든 남부 시뮬레이터(index.html)의 치수·금액을 옮긴 스펙" }
