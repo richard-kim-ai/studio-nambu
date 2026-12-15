@@ -164,7 +164,10 @@ const V=THREE.Vector3, PI=Math.PI;
 // 장면 스펙(specs/<이름>.json)을 읽어 치수(m)를 계산한다. 예: ?spec=seocho
 const SPEC_NAME=(new URLSearchParams(location.search).get('spec')||'seocho').replace(/[^a-z0-9_-]/gi,'');
 let SPEC,DV;
-try{const r=await fetch(`specs/${SPEC_NAME}.json`,{cache:'no-store'});if(!r.ok)throw new Error(`specs/${SPEC_NAME}.json을 찾을 수 없습니다 (${r.status})`);SPEC=await r.json();DV=derive(SPEC);}
+// ?local=<이름>이면 '새 현장 만들기'(new.html)가 이 브라우저에 저장해 둔 스펙을 연다
+const LOCAL=new URLSearchParams(location.search).get('local');
+try{if(LOCAL!=null){const t=localStorage.getItem('sim-spec:'+LOCAL);if(!t)throw new Error(`이 브라우저에 저장된 '${LOCAL}' 스펙이 없습니다`);SPEC=JSON.parse(t);}
+ else{const r=await fetch(`specs/${SPEC_NAME}.json`,{cache:'no-store'});if(!r.ok)throw new Error(`specs/${SPEC_NAME}.json을 찾을 수 없습니다 (${r.status})`);SPEC=await r.json();}DV=derive(SPEC);}
 catch(e){$('#load').textContent='장면 스펙을 불러오지 못했습니다: '+e.message;throw e;}
 const {CW,CH,CNW,FLAT,C45,SL,LH,LY,SX,HD,W,H,LOB}=DV.dims,KEY=DV.keys,ARC=DV.dims.corner==='arc',CEIL=DV.ceil,FLR=DV.floor;
 const FH=FLAT/2,D=2*HD,HW=W/2,ZB=-HD-DV.dims.BACK,ZF=HD+LOB,PERIM=DV.perimeter;

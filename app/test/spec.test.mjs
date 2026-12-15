@@ -134,3 +134,66 @@ test('장비 수량을 바꾸면 자리 수·표기·금액이 함께 바뀐다'
   s.fixtures[0].positions_mm = [[0, 0, 0]];
   assert.match(validate(s).join(), /좌표 수/);
 });
+
+// ----- 견적서 읽기 -----
+const SEOCHO_TSV = ['견   적   서', '수     신\t서초 스튜디오', '합계금액 (부가세 포함)',
+  'No\t품   명\t규   격\t단위\t수량\t단가\t금액\t비고',
+  '1\t천장면\tSMD, 2.5mm, 640×480×50.5mm\tEA\t56\t624,000\t\t도면참조',
+  '2\t전면\tSMD, 2.5mm, 640×480×50.5mm\tEA\t55\t624,000', '3\t좌측면\tSMD, 2.5mm, 640×480×50.5mm\tEA\t35\t624,000',
+  '4\t우측면\tSMD, 2.5mm, 640×480×50.5mm\tEA\t35\t624,000', '5\t바닥면\tCOVER, 2.5mm, 500×500mm\tEA\t117\t974,050',
+  '6\tMAIN CONTROL UNIT\t\tEA\t2\t9,000,000\t\t운영방식에 따라 추가될 수 있음', '7\t전광판 설치 및 셋팅\t\t식\t1\t28,560,000',
+  '8\t구조물 제작 및 설치\t\t식\t1\t10,560,000', '9\t전기 공사\t\t식\t1\t0\t\t발주처 협의',
+  '\t총 합 계 (VAT포함)\t\t\t\t\t284,027,850', 'note.', '1. 수량은 도면 기준\t\t\t\t5\t1'].join('\n');
+
+test('견적 표에서 품목·LED 면·규격을 읽고 서초 합계를 재현한다', async () => {
+  const { parseTable, extractQuote, suggestGrid, buildSpec } = await import('../quote-import.js');
+  const q = extractQuote(parseTable(SEOCHO_TSV));
+  assert.equal(q.items.length, 9); assert.equal(q.vat, 'included'); assert.equal(q.title, '서초 스튜디오'); assert.equal(q.total, 284027850);
+  assert.deepEqual(q.items.slice(0, 5).map(i => i.face), ['ceil', 'front', 'left', 'right', 'floor']);
+  assert.deepEqual(q.items[4].cabinet_mm, [500, 500]); assert.equal(q.items[0].pitch_mm, 2.5); assert.equal(q.items[4].type, 'COVER');
+  const grids = {};
+  for (const it of q.items) if (it.face) grids[it.face] = suggestGrid(it.face, it.qty, it.cabinet_mm);
+  assert.deepEqual(grids, { ceil: { cols: 2, rows: 7, strips: 4 }, front: { cols: 11, rows: 5 }, left: { cols: 7, rows: 5 }, right: { cols: 7, rows: 5 }, floor: { cols: 13, rows: 9 } });
+  grids.front.corner = true;
+  const spec = buildSpec({ items: q.items, grids, vat: q.vat, title: q.title });
+  assert.deepEqual(validate(spec), []);
+  const d = derive(spec);
+  assert.equal(d.total, 284027850); assert.equal(d.cabinets, 298); assert.equal(Math.round(d.frontSpread * 10) / 10, 6665.1);
+});
+
+test('품명에 규격이 합쳐진 양식과 좌·우 합산 측면 행도 읽는다', async () => {
+  const { parseTable, extractQuote, suggestGrid, buildSpec } = await import('../quote-import.js');
+  const q = extractQuote(parseTable('구분,품   명,단위,수량,단가,공급가,비고\n1," 전면     SMD, 2.5mm, 640×480×50.5mm",EA,55,"520,000"\n2,측면 P2.6 640x480,EA,70,"300,000"\n3,설치비,식,1,"5,000,000",,VAT 별도'));
+  assert.equal(q.items[0].face, 'front'); assert.equal(q.items[0].item, '전면'); assert.deepEqual(q.items[0].cabinet_mm, [640, 480]);
+  assert.equal(q.items[1].face, 'sides'); assert.equal(q.items[1].pitch_mm, 2.6); assert.equal(q.vat, 'excluded');
+  const grids = { front: suggestGrid('front', 55, [640, 480]), left: suggestGrid('left', 35, [640, 480]), right: suggestGrid('right', 35, [640, 480]) };
+  const d = derive(buildSpec({ items: q.items, grids, vat: q.vat }));
+  assert.equal(d.total, 55 * 520000 + 70 * 300000 + 5000000);
+  assert.equal(extractQuote([['아무 표도 아님']]).items.length, 0);
+});
+
+test('.xlsx를 외부 라이브러리 없이 읽는다 (압축·공유 문자열·수식 캐시)', async () => {
+  const { readXlsx } = await import('../quote-import.js');
+  const enc = new TextEncoder(), files = {
+    'xl/workbook.xml': '<workbook><sheets><sheet name="견적 &amp; 서" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/sharedStrings.xml': '<sst><si><t>품명</t></si><si><r><t>전</t></r><r><t xml:space="preserve">면 </t></r><rPh><t>ゼン</t></rPh></si></sst>',
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="B1" t="s"><v>0</v></c><c r="D1" t="inlineStr"><is><t>수량</t></is></c></row>' +
+      '<row r="2"><c r="B2" t="s"><v>1</v></c><c r="D2"><v>55</v></c><c r="E2"><f>D2*2</f><v>110</v></c><c r="F2"/></row></sheetData></worksheet>' };
+  const parts = [], central = []; let off = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const raw = enc.encode(text), deflate = name.endsWith('sheet1.xml');
+    const data = deflate ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()) : raw;
+    const nm = enc.encode(name), lh = new DataView(new ArrayBuffer(30)), ch = new DataView(new ArrayBuffer(46));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(8, deflate ? 8 : 0, true); lh.setUint32(18, data.length, true); lh.setUint32(22, raw.length, true); lh.setUint16(26, nm.length, true);
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(10, deflate ? 8 : 0, true); ch.setUint32(20, data.length, true); ch.setUint32(24, raw.length, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    parts.push(new Uint8Array(lh.buffer), nm, data); central.push(new Uint8Array(ch.buffer), nm); off += 30 + nm.length + data.length;
+  }
+  const csize = central.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, 4, true); end.setUint16(10, 4, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  const buf = await new Blob([...parts, ...central, new Uint8Array(end.buffer)]).arrayBuffer();
+  const sheets = await readXlsx(buf);
+  assert.equal(sheets[0].name, '견적 & 서');
+  assert.deepEqual(sheets[0].rows, [[null, '품명', null, '수량'], [null, '전면 ', null, 55, 110]]);
+  await assert.rejects(() => readXlsx(new ArrayBuffer(40)), /엑셀/);
+});

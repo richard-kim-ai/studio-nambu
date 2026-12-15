@@ -3,6 +3,7 @@
 장면 스펙(JSON) 하나로 3D 시뮬레이션과 견적 패널을 만드는 엔진입니다. 손으로 만든 `seocho/` 페이지의 치수·수량·금액 상수를 스펙 입력으로 바꾼 것입니다.
 
 - 열기: `app/?spec=seocho`, `app/?spec=nambu` (`app/specs/<이름>.json`을 읽음). 로컬에서는 `python3 -m http.server` 후 `http://localhost:8000/app/?spec=seocho`
+- 새 현장: `app/new.html`에서 견적 엑셀을 넣고 확인하면 3D가 열립니다. 견적서에 없는 값(공간 크기, 천장 띠 간격, 45° 코너 여부)은 가정값이라 도면으로 확인해야 합니다. 도면 판독 연결은 다음 작업입니다.
 - 검사: `node --test app/test/spec.test.mjs`
 
 ## 파일
@@ -11,6 +12,8 @@
 | --- | --- |
 | `spec.js` | 스펙 검증(`validate`)과 계산(`derive`): 3D 치수, 면별 캐비닛 수, 견적 행·합계·부가세, 배치 기준 문구. DOM·three.js 의존이 없어 Node와 브라우저에서 같이 씀 |
 | `catalog.js` | 장비 사전: 장비별 이름·단위·기본 수량과, 수량만으로 자리를 정하는 자동 배치 규칙(`autoPlace`) |
+| `quote-import.js` | 견적서 읽기: `.xlsx`(외부 라이브러리 없이 직접 읽음)·붙여넣기·CSV → 품목, LED 면, 캐비닛 규격, 부가세 표기 인식(`extractQuote`), 수량에서 열×단 추정(`suggestGrid`), 스펙 초안 생성(`buildSpec`) |
+| `new.html` | 새 현장 만들기(확인·수정 화면): 견적서 넣기 → 품목 확인 → LED 치수 확인 → 3D 열기 또는 사양 파일 저장. 스펙은 브라우저 저장소에 두고 `index.html?local=<이름>`으로 엽니다 |
 | `specs/seocho.json` | 서초 스튜디오 장면 스펙 (도면 6종 + 서초스튜디오 LED 견적서 2026-12-14) |
 | `specs/nambu.json` | 스튜디오 남부 장면 스펙 (손으로 만든 남부 시뮬레이터의 치수·금액) |
 | `index.html` | 스펙을 읽어 그리는 3D 뷰어 + 견적 패널 |
