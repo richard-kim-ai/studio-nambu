@@ -73,6 +73,7 @@ label.f{display:grid;gap:3px;font-size:13px;color:var(--mu)}
   <ul class="msg" id="msg3"></ul>
   <div class="scroll"><table id="grids"><thead><tr><th>면</th><th>캐비닛 가로×세로(mm)</th><th class="n">열</th><th class="n">단</th><th class="n">줄 수</th><th>크기</th><th class="n">치수 수량</th><th class="n">견적 수량</th><th>일치</th></tr></thead><tbody></tbody></table></div>
   <label class="rowf" style="margin-top:12px;font-size:14px"><input type="checkbox" id="corner" style="min-height:0"> 전면 양 끝 1열씩이 45° 코너 캐비닛입니다</label>
+  <div class="rowf" id="arcRow" style="margin-top:10px;font-size:14px" hidden><label class="rowf" style="gap:8px"><input type="checkbox" id="arc" style="min-height:0"> 전면을 곡면(원형) 벽으로 세웁니다</label><label class="rowf" id="arcRLab" style="gap:6px" hidden>반지름 (mm)<input id="arcR" class="num" inputmode="numeric" aria-label="곡면 반지름 (mm)"></label><span class="hint" id="arcInfo" style="margin:0"></span></div>
  </section>
 
  <section id="s3b" hidden>
@@ -104,7 +105,7 @@ function load(rows,name){
  for(const s of['#s2','#s3','#s3b','#s4'])$(s).hidden=!Q.items.length;
  if(!Q.items.length)return;
  $('#title').value=Q.title||'';$('#vat').value=Q.vat||'excluded';
- G={};$('#corner').checked=false;$('#plan').value='';say('#msg3',[]);
+ G={};ARC_R=0;$('#arc').checked=false;$('#corner').checked=false;$('#plan').value='';say('#msg3',[]);
  drawItems();regrid(true);
 }
 function drawItems(){
@@ -141,8 +142,9 @@ function update(){
   c[5].textContent=f==='ceil'?`${fmt(g.cols*g.cab[1])} × ${fmt(g.rows*g.cab[0])}mm 띠 ${g.strips||1}줄`:`${fmt(g.cols*g.cab[0])} × ${fmt(g.rows*g.cab[1])}mm`;
   c[6].textContent=fmt(cnt);c[7].textContent=fmt(q.qty);const ok=cnt===q.qty;c[8].textContent=ok?'일치':'다름';c[8].className=ok?'ok':'bad';
   if(!ok)issues.push(`${FACE_LABEL[f]}: 치수로 센 수량 ${fmt(cnt)}개가 견적 수량 ${fmt(q.qty)}개와 다릅니다. 3D와 합계는 치수 수량을 따릅니다`);}
+ arcSync();
  SPEC=null;let total='';
- try{const grids={};for(const f in G)grids[f]={cols:G[f].cols,rows:G[f].rows,strips:G[f].strips,strip_pitch_mm:G[f].strip_pitch_mm,corner:f==='front'&&$('#corner').checked};
+ try{const grids={};for(const f in G)grids[f]={cols:G[f].cols,rows:G[f].rows,strips:G[f].strips,strip_pitch_mm:G[f].strip_pitch_mm,corner:f==='front'&&$('#corner').checked,radius_mm:f==='front'&&arcOn()?ARC_R:undefined};
   const items=Q.items.map(it=>{const g=G[it.face==='sides'?'left':it.face];return g?{...it,cabinet_mm:g.cab}:it;});
   const title=$('#title').value.trim();
   const spec=buildSpec({items,grids,vat:$('#vat').value,title:title?`${title} LED 볼륨`:undefined,project:PROJ,source:SRC});
@@ -157,6 +159,15 @@ function update(){
  say('#msg4',issues.length?issues:['견적 수량과 치수가 맞습니다'],issues.length?'bad':'ok');
  $('#open').disabled=$('#save').disabled=!SPEC;
 }
+// 곡면 벽: 측면벽이 없고 45° 코너가 아닐 때만 고를 수 있다. 반지름을 비우면 전개 폭의 절반(올림)에서 시작한다
+let ARC_R=0;
+const arcCan=()=>!!G.front&&!G.left&&!G.right&&!$('#corner').checked,arcOn=()=>arcCan()&&$('#arc').checked;
+function arcSync(){const can=arcCan();$('#arcRow').hidden=!can;if(!can)$('#arc').checked=false;const on=arcOn();$('#arcRLab').hidden=!on;$('#arcInfo').textContent='';
+ if(!on)return;const w=G.front.cols*G.front.cab[0],min=Math.ceil(w/Math.PI);
+ if(!(ARC_R>0))ARC_R=Math.ceil(w/2/100)*100;$('#arcR').value=ARC_R;
+ $('#arcInfo').textContent=ARC_R>=min?`전개 폭 ${fmt(w)}mm · 펼친 각도 약 ${Math.round(w/ARC_R*180/Math.PI)}°`:`반지름은 ${fmt(min)}mm 이상이어야 합니다 (반원까지)`;}
+$('#arc').addEventListener('change',update);
+$('#arcR').addEventListener('change',e=>{const v=parseInt(e.target.value.replace(/[^0-9]/g,''),10);ARC_R=v>0?v:0;update();});
 // 공간 크기 입력 (mm). 비우면 가정값
 const ROOM={},ROOM_IN={};
 for(const[k,lab]of[['width_mm','공간 폭 (mm)'],['height_mm','천장 높이 (mm)'],['lobby_depth_mm','볼륨 앞 촬영 공간 깊이 (mm)'],['back_gap_mm','볼륨 뒤 여유 (mm)']]){

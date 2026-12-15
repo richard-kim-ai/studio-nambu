@@ -326,3 +326,22 @@ test('공간이 LED 볼륨보다 작으면 경고한다 (계산은 그대로)', 
   assert.match(d.warnings.join(), /천장 높이 2,400mm가 LED 윗단 높이 2,520mm보다 낮습니다/);
   assert.deepEqual(derive(load('nambu')).warnings, []); assert.deepEqual(derive(load('round')).warnings, []);
 });
+
+test('새 현장: 측면벽이 없는 전면은 곡면 벽으로 만들 수 있다', async () => {
+  const { parseTable, extractQuote, buildSpec } = await import('../quote-import.js');
+  const q = extractQuote(parseTable('품명,규격,단위,수량,단가\n전면 LED,P2.6 500x500,EA,60,"400,000"\n바닥 LED,P3.9 500x500,EA,40,"300,000"\n설치비,,식,1,"3,000,000"'));
+  const grids = { front: { cols: 12, rows: 5, radius_mm: 3000 }, floor: { cols: 8, rows: 5 } };
+  const spec = buildSpec({ items: q.items, grids, vat: 'excluded' });
+  assert.deepEqual(validate(spec), []);
+  const arc = spec.led.find(l => l.id === 'front');
+  assert.equal(arc.kind, 'wall_arc'); assert.equal(arc.radius_mm, 3000); assert.equal(arc.wall, undefined);
+  const d = derive(spec);
+  assert.equal(d.dims.corner, 'round'); assert.equal(d.cabinets, 100); assert.equal(d.total, 60 * 400000 + 40 * 300000 + 3000000);
+  // 반지름이 작으면(반원 초과) 오류로 알린다
+  assert.ok(validate(buildSpec({ items: q.items, grids: { ...grids, front: { cols: 12, rows: 5, radius_mm: 1500 } }, vat: 'excluded' })).some(e => /반원/.test(e)));
+  // 45° 코너나 측면벽이 있으면 평면 벽 그대로
+  assert.equal(buildSpec({ items: q.items, grids: { ...grids, front: { cols: 12, rows: 5, radius_mm: 3000, corner: true } }, vat: 'excluded' }).led[0].kind, 'wall');
+  const q2 = extractQuote(parseTable('품명,규격,단위,수량,단가\n전면 LED,P2.6 500x500,EA,60,"400,000"\n측면 LED,P2.6 500x500,EA,40,"400,000"'));
+  const s2 = buildSpec({ items: q2.items, grids: { front: { cols: 12, rows: 5, radius_mm: 3000 }, left: { cols: 4, rows: 5 }, right: { cols: 4, rows: 5 } }, vat: 'excluded' });
+  assert.ok(s2.led.every(l => l.kind === 'wall'));
+});
