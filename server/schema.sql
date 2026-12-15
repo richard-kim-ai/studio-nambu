@@ -11,8 +11,11 @@ CREATE TABLE IF NOT EXISTS login_tokens (
   email TEXT NOT NULL,
   expires_at INTEGER NOT NULL,
   used_at INTEGER,
+  poll_hash TEXT,                          -- 앱 로그인: 앱이 결과를 물어볼 때 쓰는 비밀값의 해시
+  claimed_at INTEGER,                      -- 앱이 세션을 받아 간 시각 (한 번만)
   created_at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS login_tokens_poll ON login_tokens (poll_hash);
 CREATE INDEX IF NOT EXISTS login_tokens_email ON login_tokens (email, created_at);
 CREATE TABLE IF NOT EXISTS sessions (
   hash TEXT PRIMARY KEY,

@@ -8,6 +8,7 @@
 | --- | --- |
 | `POST /api/auth/request` `{email}` | 메일로 1회용 로그인 링크를 보냅니다(15분, 한 번만 사용, 한 시간에 5번까지) |
 | `GET /api/auth/verify?token=` | 링크를 열면 로그인됩니다. 브라우저는 시작 화면으로 돌아가고, `Accept: application/json`이면 세션을 JSON으로 받습니다(세션 30일) |
+| `POST /api/auth/request` `{email, app:true}` + `POST /api/auth/poll` `{poll}` | 데스크톱 앱 로그인. 요청 응답의 `poll` 값으로 결과를 물어봅니다. 메일 링크를 브라우저에서 열면 확인만 되고, 세션은 `poll` 값을 가진 앱이 한 번만 받아 갑니다(확인 뒤 10분 안). 기다리는 동안은 202 |
 | `GET /api/me`, `POST /api/auth/logout` | 내 계정, 로그아웃 |
 | `POST /api/shares` `{spec, hide_prices?}` | 현장 사양으로 고객 링크를 만듭니다. 기본 7일, 금액은 기본 숨김 |
 | `GET /api/shares` | 내 링크 목록(상태, 만료일, 조회 수) |
@@ -44,5 +45,4 @@ npm test                           # 로컬 D1에 대고 API 검사 8건
 
 - 메일 발송은 Resend API 형식으로 작성했지만 실제 키로 보내 보지 않았습니다.
 - 구독·결제, 링크 기간 연장(유료), AI 판독 대행
-- 데스크톱 앱에서의 로그인과 링크 만들기(지금은 서버 주소로 연 웹 앱의 시작 화면에서만 가능)
 - 만료된 링크와 오래된 로그인 토큰 정리(예약 작업)
