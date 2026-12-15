@@ -6,9 +6,16 @@
   // 웹 앱(시작 화면·3D 뷰어)을 정적 파일로 함께 제공한다. /, /api/*, /v/* 만 Worker가 처리
   "assets": { "directory": "../app", "binding": "ASSETS", "html_handling": "none", "run_worker_first": ["/", "/api/*", "/v/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "led-sim", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  // 매일 03:00(한국 시간)에 지난 기록 정리
+  "triggers": { "crons": ["0 18 * * *"] },
   "vars": {
     "SHARE_DAYS": "7",
     "MAX_ACTIVE_SHARES": "30",
+    // 링크 연장: 한 번에 SHARE_DAYS만큼, 링크마다 MAX_EXTENDS번. EXTEND_PLANS에 든 요금제만 (베타 기간에는 beta 포함)
+    "MAX_EXTENDS": "3",
+    "EXTEND_PLANS": "beta,paid",
+    // 닫히거나 기간이 지난 링크를 며칠 뒤 지울지
+    "KEEP_DAYS": "30",
     "ALLOWED_ORIGINS": "app://sim",
     "MAIL_FROM": ""
   }

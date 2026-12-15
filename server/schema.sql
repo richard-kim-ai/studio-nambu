@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS shares (
   expires_at INTEGER NOT NULL,
   revoked_at INTEGER,
   views INTEGER NOT NULL DEFAULT 0,
+  extended INTEGER NOT NULL DEFAULT 0,     -- 기간을 연장한 횟수
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS shares_account ON shares (account_id, created_at);

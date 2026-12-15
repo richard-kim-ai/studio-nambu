@@ -136,11 +136,42 @@ const routes = {
 
   'GET /api/shares': async (req, env, url) => {
     const a = await account(req, env);
-    const { results } = await env.DB.prepare('SELECT id, title, hide_prices, expires_at, revoked_at, views, created_at FROM shares WHERE account_id = ? ORDER BY created_at DESC LIMIT 200').bind(a.id).all();
+    const { results } = await env.DB.prepare('SELECT id, title, hide_prices, expires_at, revoked_at, views, extended, created_at FROM shares WHERE account_id = ? ORDER BY created_at DESC LIMIT 200').bind(a.id).all();
     const t = now();
-    return json({ shares: results.map(r => ({ id: r.id, title: r.title, url: `${url.origin}/v/${r.id}`, hide_prices: !!r.hide_prices, expires_at: r.expires_at, created_at: r.created_at, views: r.views, status: r.revoked_at ? 'closed' : r.expires_at <= t ? 'expired' : 'open' })) });
+    return json({ shares: results.map(r => ({ id: r.id, title: r.title, url: `${url.origin}/v/${r.id}`, hide_prices: !!r.hide_prices, expires_at: r.expires_at, created_at: r.created_at, views: r.views, extended: r.extended, status: r.revoked_at ? 'closed' : r.expires_at <= t ? 'expired' : 'open' })) });
   },
 };
+
+// 링크 기간 연장 (본인 것만). 닫지 않은 링크면 기간이 지난 뒤에도 정리되기 전까지 다시 열 수 있다
+async function extendShare(req, env, id) {
+  const a = await account(req, env), t = now(), days = Number(env.SHARE_DAYS || 7), maxExt = Number(env.MAX_EXTENDS || 3), max = Number(env.MAX_ACTIVE_SHARES || 30);
+  const plans = (env.EXTEND_PLANS || 'beta,paid').split(',').map(x => x.trim());
+  if (!plans.includes(a.plan)) throw new HttpError(402, '기간 연장은 유료 이용에서 쓸 수 있습니다');
+  const r = await env.DB.prepare('SELECT expires_at, revoked_at, extended FROM shares WHERE id = ? AND account_id = ?').bind(id, a.id).first();
+  if (!r) throw new HttpError(404, '공유 링크를 찾지 못했습니다');
+  if (r.revoked_at) throw new HttpError(409, '닫은 링크는 연장할 수 없습니다. 새 링크를 만들어 주세요');
+  if (r.extended >= maxExt) throw new HttpError(409, `한 링크는 ${maxExt}번까지 연장할 수 있습니다. 새 링크를 만들어 주세요`);
+  if (r.expires_at <= t) { // 기간이 지난 링크를 다시 열면 열린 링크 수에 들어간다
+    const active = await env.DB.prepare('SELECT COUNT(*) AS n FROM shares WHERE account_id = ? AND revoked_at IS NULL AND expires_at > ?').bind(a.id, t).first();
+    if (active.n >= max) throw new HttpError(409, `열려 있는 공유 링크는 ${max}개까지입니다. 쓰지 않는 링크를 닫아 주세요`);
+  }
+  const expires = Math.max(r.expires_at, t) + days * 86400;
+  // 읽은 뒤 바뀌었으면(동시에 두 번 누름) 적용하지 않는다
+  const u = await env.DB.prepare('UPDATE shares SET expires_at = ?, extended = extended + 1 WHERE id = ? AND account_id = ? AND revoked_at IS NULL AND extended = ? RETURNING extended').bind(expires, id, a.id, r.extended).first();
+  if (!u) throw new HttpError(409, '다시 시도해 주세요');
+  return json({ ok: true, expires_at: expires, extended: u.extended });
+}
+
+// 예약 정리(하루 한 번): 지난 로그인 기록과 세션, 그리고 닫히거나 기간이 지난 지 KEEP_DAYS가 넘은 링크(현장 사양 포함)를 지운다
+export async function cleanup(env, t = now()) {
+  const keep = Number(env.KEEP_DAYS || 30) * 86400;
+  const r = await env.DB.batch([
+    env.DB.prepare('DELETE FROM login_tokens WHERE expires_at < ?').bind(t - 86400),
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(t),
+    env.DB.prepare('DELETE FROM shares WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR expires_at < ?').bind(t - keep, t - keep),
+  ]);
+  return { login_tokens: r[0].meta.changes, sessions: r[1].meta.changes, shares: r[2].meta.changes };
+}
 
 async function shareById(req, env, id, method) {
   if (method === 'DELETE') { // 링크 닫기 (본인 것만)
@@ -170,7 +201,9 @@ export default {
       if (v && req.method === 'GET') return new Response(null, { status: 302, headers: { location: `/index.html?share=${v[1]}`, 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' } });
       let res;
       const s = /^\/api\/shares\/([A-Za-z0-9_-]{10,64})$/.exec(url.pathname);
-      if (s) res = await shareById(req, env, s[1], req.method);
+      const x = /^\/api\/shares\/([A-Za-z0-9_-]{10,64})\/extend$/.exec(url.pathname);
+      if (x && req.method === 'POST') res = await extendShare(req, env, x[1]);
+      else if (s) res = await shareById(req, env, s[1], req.method);
       else {
         const h = routes[`${req.method} ${url.pathname}`];
         if (!h) throw new HttpError(404, '없는 주소입니다');
@@ -183,5 +216,5 @@ export default {
       console.error(e);
       return json({ error: '서버 오류가 났습니다' }, 500, ch);
     }
-  },
+  },  async scheduled(event, env, ctx) { ctx.waitUntil(cleanup(env).then(r => console.log('정리', JSON.stringify(r)))); },
 };
