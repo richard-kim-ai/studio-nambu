@@ -45,6 +45,18 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
  <ul class="list" id="mine"></ul>
  <p class="sub" style="margin-top:10px">내 현장은 이 브라우저에만 저장됩니다. 다른 컴퓨터로 옮기려면 사양 파일로 내보내세요.</p>
 
+ <section id="shareBox" hidden>
+  <h2>고객 공유 링크</h2>
+  <p class="sub" style="margin:0 0 10px">현장을 고객이 로그인 없이 3D로 볼 수 있는 주소로 만듭니다. 주소는 7일 뒤 닫히고, 금액은 따로 켜지 않으면 보이지 않습니다.</p>
+  <div class="rowf" id="loginRow">
+   <input id="email" type="email" autocomplete="email" placeholder="업체 메일 주소" aria-label="업체 메일 주소" style="flex:1 1 240px;min-height:42px;padding:0 12px;border-radius:9px;border:1px solid #2a303a;background:#0d1014;color:inherit;font:inherit">
+   <button class="btn" id="loginBtn">로그인 링크 받기</button>
+  </div>
+  <div class="rowf" id="meRow" hidden><span id="meMail" class="sub" style="margin:0"></span><label class="rowf" style="gap:6px;font-size:14px"><input type="checkbox" id="showp"> 새 링크에 금액 보이기</label><button class="btn sm" id="logoutBtn">로그아웃</button></div>
+  <p class="msg" id="smsg" role="status"></p>
+  <ul class="list" id="shares" style="margin-top:10px"></ul>
+ </section>
+
  <h2>예시 현장</h2>
  <ul class="list" id="samples"></ul>
 </main>
@@ -55,6 +67,42 @@ const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.ass
 const say=(t,bad)=>{$('#msg').textContent=t;$('#msg').className='msg'+(bad?' bad':'');};
 const meta=spec=>{try{const d=derive(spec);return`${d.cabinets?`LED 캐비닛 ${fmt(d.cabinets)}개 · `:''}합계 ${fmt(d.total)}원 (VAT ${spec.vat==='included'?'포함':'별도'})`;}catch(e){return'사양에 오류가 있어 열 수 없습니다';}};
 
+// ----- 고객 공유 링크 (서버가 있는 주소에서 열었을 때만 보인다) -----
+let ME=null; // { session, email }
+const ssay=(t,bad)=>{$('#smsg').textContent=t;$('#smsg').className='msg'+(bad?' bad':'');};
+async function api(method,path,body){const r=await fetch('/api'+path,{method,headers:{...(ME?{authorization:'Bearer '+ME.session}:{}),...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ const j=await r.json().catch(()=>({}));if(!r.ok){if(r.status===401&&ME){ME=null;localStorage.removeItem('sim-session');drawShare();drawMine();}throw new Error(j.error||`요청이 실패했습니다 (${r.status})`);}return j;}
+const day=t=>{const d=new Date(t*1000);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+async function drawShare(){
+ $('#loginRow').hidden=!!ME;$('#meRow').hidden=!ME;const ul=$('#shares');ul.replaceChildren();
+ if(!ME)return;$('#meMail').textContent=ME.email+' 로그인됨';
+ try{const {shares}=await api('GET','/shares');
+  for(const s of shares){const st={open:'열림',expired:'기간 지남',closed:'닫음'}[s.status];
+   const row=el('div',{className:'rowf'});
+   if(s.status==='open'){const cp=el('button',{className:'btn sm',textContent:'주소 복사'});cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s.url);ssay('주소를 복사했습니다');}catch(e){ssay(s.url);}});
+    const cl=el('button',{className:'btn sm',textContent:'닫기'});cl.setAttribute('aria-label',`${s.title} 공유 링크 닫기`);cl.addEventListener('click',async()=>{try{await api('DELETE','/shares/'+s.id);ssay(`'${s.title}' 링크를 닫았습니다`);drawShare();}catch(e){ssay(e.message,1);}});
+    row.append(el('a',{className:'btn sm',href:s.url,target:'_blank',rel:'noopener',textContent:'열기'}),cp,cl);}
+   ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:s.title}),el('div',{className:'m',textContent:`${st} · ${day(s.expires_at)}까지 · 조회 ${s.views}회 · 금액 ${s.hide_prices?'숨김':'보임'}`})),row));}
+  if(!shares.length)ul.append(el('li',{className:'empty',textContent:'아직 만든 링크가 없습니다. 내 현장의 "고객 링크 만들기"를 누르세요.'}));
+ }catch(e){ssay(e.message,1);}
+}
+async function makeShare(spec,btn){btn.disabled=true;
+ try{const r=await api('POST','/shares',{spec,hide_prices:!$('#showp').checked});let copied=false;try{await navigator.clipboard.writeText(r.url);copied=true;}catch(e){}
+  ssay(`고객 링크를 만들었습니다${copied?' (주소 복사됨)':''}: ${r.url}`);await drawShare();$('#shareBox').scrollIntoView({block:'nearest'});}
+ catch(e){ssay(e.message,1);$('#shareBox').scrollIntoView({block:'nearest'});}
+ btn.disabled=false;}
+async function initShare(){
+ if(!/^https?:$/.test(location.protocol))return;
+ try{const r=await fetch('/api/health',{cache:'no-store'});if(!r.ok||!(await r.json()).ok)return;}catch(e){return;}
+ $('#shareBox').hidden=false;
+ try{ME=JSON.parse(localStorage.getItem('sim-session'));if(!ME||!ME.session)ME=null;}catch(e){ME=null;}
+ $('#loginBtn').addEventListener('click',async()=>{const email=$('#email').value.trim();if(!email){ssay('메일 주소를 적어 주세요',1);return;}
+  try{const r=await api('POST','/auth/request',{email});
+   if(r.dev_link){const a=el('a',{href:r.dev_link,textContent:'개발 모드: 여기를 눌러 로그인'});a.style.color='inherit';$('#smsg').className='msg';$('#smsg').replaceChildren(a);}
+   else ssay('로그인 링크를 메일로 보냈습니다. 15분 안에 메일의 주소를 열어 주세요.');}catch(e){ssay(e.message,1);}});
+ $('#logoutBtn').addEventListener('click',async()=>{try{await api('POST','/auth/logout');}catch(e){}ME=null;localStorage.removeItem('sim-session');ssay('로그아웃했습니다');drawShare();drawMine();});
+ await drawShare();drawMine();
+}
 function drawMine(){
  const ul=$('#mine');ul.replaceChildren();const keys=[];
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(PRE))keys.push(k);}
@@ -71,7 +119,9 @@ function drawMine(){
   const del=el('button',{className:'btn sm',textContent:'삭제'});let armed=0;
   del.addEventListener('click',()=>{if(!armed){armed=1;del.textContent='한 번 더 누르면 삭제';del.classList.add('warn');setTimeout(()=>{armed=0;del.textContent='삭제';del.classList.remove('warn');},4000);return;}
    localStorage.removeItem(it.k);for(const s of['saved','draft'])localStorage.removeItem(`sim-prices-${it.spec.project||it.name}-`+s);say(`'${it.spec.title||it.name}' 현장을 삭제했습니다`);drawMine();});
-  ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:it.spec.title||it.name}),el('div',{className:'m',textContent:meta(it.spec)+(it.spec.saved_at?` · ${it.spec.saved_at.slice(0,10)}`:'')})),el('div',{className:'rowf'},open,edit,exp,del)));}
+  const row=el('div',{className:'rowf'},open,edit,exp,del);
+  if(ME){const sh=el('button',{className:'btn sm',textContent:'고객 링크 만들기'});sh.addEventListener('click',()=>makeShare(it.spec,sh));row.insertBefore(sh,exp);}
+  ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:it.spec.title||it.name}),el('div',{className:'m',textContent:meta(it.spec)+(it.spec.saved_at?` · ${it.spec.saved_at.slice(0,10)}`:'')})),row));}
 }
 async function drawSamples(){
  const ul=$('#samples');
@@ -88,7 +138,7 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];e.targe
   spec.project=name;spec.saved_at=new Date().toISOString();
   localStorage.setItem(PRE+name,JSON.stringify(spec));say(`'${spec.title||name}' 현장을 불러왔습니다`);drawMine();}
  catch(err){say('사양 파일을 읽지 못했습니다: '+(err.message||err),true);}});
-drawMine();drawSamples();
+drawMine();drawSamples();initShare();
 </script>
 </body>
 </html>

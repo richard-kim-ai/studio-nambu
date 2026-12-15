@@ -1,0 +1,15 @@
+{
+  // Cloudflare Workers 설정. 배포 전 database_id를 `wrangler d1 create led-sim` 결과로 바꾼다.
+  "name": "led-sim",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  // 웹 앱(시작 화면·3D 뷰어)을 정적 파일로 함께 제공한다. /, /api/*, /v/* 만 Worker가 처리
+  "assets": { "directory": "../app", "binding": "ASSETS", "html_handling": "none", "run_worker_first": ["/", "/api/*", "/v/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "led-sim", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "vars": {
+    "SHARE_DAYS": "7",
+    "MAX_ACTIVE_SHARES": "30",
+    "ALLOWED_ORIGINS": "app://sim",
+    "MAIL_FROM": ""
+  }
+}

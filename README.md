@@ -32,3 +32,7 @@ LED 배치도(벽 6,400 × 4,480mm), 견적서, 현장 사진을 바탕으로 �
 ## 데스크톱 앱
 
 `desktop/`은 `app/`을 Windows·macOS 앱(Electron)으로 포장합니다. 실행과 설치 파일 만드는 방법은 [desktop/README.md](desktop/README.md)를 보세요.
+
+## 서버 (`server/`)
+
+업체 로그인, 고객 공유 링크(7일, 금액 기본 숨김), 고객용 뷰어를 Cloudflare Workers + D1로 제공합니다. 실행과 배포 방법은 `server/README.md`를 보세요. 검사는 `cd server && npm install && npm test`입니다.
