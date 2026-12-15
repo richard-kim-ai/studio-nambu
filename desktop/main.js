@@ -70,7 +70,11 @@ app.whenReady().then(async () => {
       const r = await win.webContents.executeJavaScript(`({total:document.querySelector('#ptotal').textContent,title:document.title,load:(document.querySelector('#load')||{}).textContent||'',canvas:!!document.querySelector('#view canvas')})`);
       win.showInactive(); await wait(1500);
       fs.writeFileSync(SMOKE, (await win.webContents.capturePage()).toPNG());
-      console.log('SMOKE ' + JSON.stringify({ home, ...r, packaged }));
+      // 직접 만든 현장 열기(?local=): 예시 사양을 내 현장으로 저장해 열어 보고, 끝나면 지운다
+      await win.webContents.executeJavaScript(`fetch('specs/seocho.json').then(r=>r.text()).then(t=>localStorage.setItem('sim-spec:smoke-local',t))`);
+      await win.loadURL(ORIGIN + 'index.html?local=smoke-local'); await wait(8000);
+      const local = await win.webContents.executeJavaScript(`(()=>{const o={total:document.querySelector('#ptotal').textContent,load:(document.querySelector('#load')||{}).textContent||'',edit:!document.querySelector('#editLink').hidden};localStorage.removeItem('sim-spec:smoke-local');return o})()`);
+      console.log('SMOKE ' + JSON.stringify({ home, ...r, local, packaged }));
     } catch (e) { console.log('SMOKE-ERROR ' + (e && e.stack || e)); process.exitCode = 1; }
     app.quit();
   }
