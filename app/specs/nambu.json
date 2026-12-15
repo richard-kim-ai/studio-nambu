@@ -1,0 +1,47 @@
+{
+  "spec_version": 0,
+  "project": "studio-nambu",
+  "title": "스튜디오 남부 LED",
+  "subtitle": "LED 배치도(벽 6,400 × 4,480mm)와 견적서 1페이지 기준",
+  "vat": "excluded",
+  "room": { "width_mm": 6400, "height_mm": 3400, "lobby_depth_mm": 3100, "back_gap_mm": 90 },
+  "led": [
+    { "id": "wall", "kind": "wall_run", "type": "LED", "pitch_mm": 2,
+      "volume_mm": [6220, 4390], "height_mm": 2240, "bottom_mm": 950, "seam_mm": [500, 560],
+      "corner": { "type": "flex_arc", "radius_mm": 1410, "id": "flex" } },
+    { "id": "ceil", "kind": "ceiling_blocks", "pitch_mm": 2,
+      "size_mm": [1930, 4470], "grid": [4, 7], "centers_mm": [[-1215, -130], [1215, -130]], "height_mm": 2980 },
+    { "id": "floor", "kind": "floor", "pitch_mm": 3.91,
+      "size_mm": [3500, 2500], "seam_mm": [500, 500], "center_z_mm": 355 }
+  ],
+  "quote": [
+    { "key": "wall", "item": "벽면 LED (직선부)", "maps_to": "wall", "qty": 1, "unit": "식", "unit_price": 48600000,
+      "spec": "P2 · 2,980+3,400+2,980 × 2,240mm" },
+    { "key": "flex", "item": "플렉시블 LED (코너 라운딩)", "maps_to": "flex", "qty": 1, "unit": "식", "unit_price": 12800000,
+      "spec": "P2 · 곡면 2,215×2, R1.41m, 케이스 포함" },
+    { "key": "ceil", "item": "천정 LED", "maps_to": "ceil", "qty": 1, "unit": "식", "unit_price": 16800000,
+      "spec": "P2 · 7×4 캐비닛 2블록" },
+    { "key": "floor", "item": "바닥 LED", "maps_to": "floor", "qty": 1, "unit": "식", "unit_price": 21500000,
+      "spec": "P3.91 · 3,500×2,500mm" },
+    { "key": "proc", "item": "LED 프로세서", "qty": 2, "unit": "식", "unit_price": 6800000, "spec": "NovaStar MX2000 Pro × 2" },
+    { "key": "steel", "item": "영상판 철구조물", "qty": 1, "unit": "식", "unit_price": 4800000, "spec": "벽 · 천정 · 바닥 앵카링" },
+    { "key": "cable", "item": "잡자재 · 케이블", "qty": 1, "unit": "식", "unit_price": 2500000, "spec": "데이터선 · 선로 전선" },
+    { "key": "site", "item": "운송 · 현장 진행비", "qty": 1, "unit": "식", "unit_price": 3800000, "spec": "장비 운송 · 현장 부대비용" },
+    { "key": "labor", "item": "설치 인건비", "qty": 28, "unit": "품", "unit_price": 300000, "spec": "LED 전문 설치 엔지니어" },
+    { "key": "setup", "item": "시스템 셋팅", "qty": 1, "unit": "식", "unit_price": 1800000, "spec": "맵핑 · 색감/해상도 캘리브레이션" }
+  ],
+  "fixtures": [
+    { "key": "mh", "spec": "LED beam spot 230W", "qty_label": "18EA", "price": 14400000 },
+    { "key": "par", "spec": "200W · 컬러 워시", "qty_label": "6EA", "price": 1020000 },
+    { "key": "bar", "spec": "무대 엣지 라인", "qty_label": "4EA", "price": 1000000 },
+    { "key": "cob", "spec": "200W · High CRI", "qty_label": "12EA", "price": 3600000 },
+    { "key": "dome", "spec": "확산형 소프트 돔", "qty_label": "6EA", "price": 3600000 },
+    { "key": "panel", "spec": "인물/뷰티 보조광", "qty_label": "12EA", "price": 3360000 },
+    { "key": "haze", "spec": "1500W · 전용 액상 포함", "qty_label": "1EA", "price": 657000 },
+    { "key": "fog", "spec": "2000W · 전용 액상 포함", "qty_label": "2EA", "price": 625000 },
+    { "key": "cam", "spec": "카메라 8대 · 짐벌 · 슬라이더 · 멀티암 · 스탠드", "qty_label": "8대", "price": null },
+    { "key": "tx", "spec": "스위처 · PVW/PGM/멀티뷰 · 대형 TV · 랙 · ON AIR", "qty_label": "1식", "price": null }
+  ],
+  "source": { "plan": "LED배치도1.pdf", "quote": "견적서 1페이지", "checked": true,
+    "note": "손으로 만든 남부 시뮬레이터(index.html)의 치수·금액을 옮긴 스펙" }
+}

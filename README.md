@@ -25,6 +25,6 @@ LED 배치도(벽 6,400 × 4,480mm), 견적서, 현장 사진을 바탕으로 �
 
 ## 스펙 기반 엔진 (`app/`)
 
-**바로 보기:** https://richard-kim-ai.github.io/studio-nambu/app/?spec=seocho
+**바로 보기:** [서초](https://richard-kim-ai.github.io/studio-nambu/app/?spec=seocho) · [남부](https://richard-kim-ai.github.io/studio-nambu/app/?spec=nambu)
 
 장면 스펙(JSON) 하나로 3D 시뮬레이션과 견적을 만드는 독립 프로그램의 0단계 엔진입니다. 서초 스펙(`app/specs/seocho.json`)만으로 `seocho/`와 같은 화면과 금액(298개, 부가세 포함 284,027,850원)을 재현합니다. 자세한 내용은 [`app/README.md`](app/README.md).

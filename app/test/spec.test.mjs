@@ -27,10 +27,32 @@ test('서초: 도면 치수 재현 (전개폭 6,665.1 · 측면 4,480 · 높이 
   const d = derive(load('seocho'));
   near(d.frontSpread, 6665.1, 0.05);
   near(d.dims.SL, 4.48); near(d.dims.LH, 2.4);
-  near(d.dims.FLW, 6.5); near(d.dims.FLD, 4.5);
-  near(d.dims.CSW, 0.96); near(d.dims.CSL, 4.48);
-  assert.deepEqual(d.dims.CX, [-2.205, -0.735, 0.735, 2.205]);
+  near(d.floor.w, 6.5); near(d.floor.d, 4.5);
+  assert.deepEqual(d.ceil.rects.map(r => r.x), [-2.205, -0.735, 0.735, 2.205]);
+  near(d.ceil.rects[0].w, 0.96); near(d.ceil.rects[0].l, 4.48);
   near(d.perimeter, 16.0, 1e-6);
+  assert.deepEqual(d.keys, { left: 'left', front: 'front', right: 'right', corner: 'front', ceil: 'ceil', floor: 'floor' });
+});
+
+test('남부: 손으로 만든 시뮬레이터의 치수 (직선부 2,980+3,400+2,980 · 곡면 2,215 · 벽 하단 950)', () => {
+  const d = derive(load('nambu'));
+  near(d.dims.SL, 2.98); near(d.dims.FLAT, 3.4); near(d.dims.CNW, 2.2148, 1e-3);
+  near(d.dims.LH, 2.24); near(d.dims.LY, 0.95); near(d.dims.SX, 3.11); near(d.dims.HD, 2.195);
+  assert.equal(d.dims.corner, 'arc');
+  near(d.perimeter, 13.79, 1e-2);
+  assert.deepEqual(d.keys, { left: 'wall', front: 'wall', right: 'wall', corner: 'flex', ceil: 'ceil', floor: 'floor' });
+  assert.equal(d.ceil.rects.length, 2); near(d.ceil.y, 2.98);
+  near(d.floor.w, 3.5); near(d.floor.z, 0.355);
+});
+
+test('남부: 금액이 저장소 prices.json과 같다 (합계 162,862,000원, 부가세 별도)', () => {
+  const d = derive(load('nambu'));
+  const ref = JSON.parse(readFileSync(new URL('../../prices.json', import.meta.url), 'utf8'));
+  const got = { ...Object.fromEntries(d.rows.map(r => [r.k, r.p])), ...Object.fromEntries(Object.entries(d.fixtures).map(([k, f]) => [k, f.p])) };
+  assert.deepEqual(got, Object.fromEntries(Object.entries(ref.items).map(([k, v]) => [k, v.price])));
+  assert.equal(d.total, ref.total);
+  assert.equal(d.total, 162862000);
+  assert.equal(d.supply, 162862000); assert.equal(d.vat, 16286200);
 });
 
 test('수량을 바꾸면 견적이 함께 바뀐다', () => {
@@ -51,6 +73,7 @@ test('코너 없는 뒤벽도 계산된다', () => {
 test('잘못된 스펙은 이유와 함께 거절한다', () => {
   const s = load('seocho');
   s.led = s.led.filter(l => l.id !== 'floor');
-  assert.match(validate(s).join(), /floor/);
+  s.led = s.led.filter(l => l.id !== 'left');
+  assert.match(validate(s).join(), /left/);
   assert.throws(() => derive(s), /장면 스펙 오류/);
 });
