@@ -75,7 +75,7 @@ function drawMine(){
 }
 async function drawSamples(){
  const ul=$('#samples');
- for(const name of['seocho','nambu']){
+ for(const name of['seocho','nambu','round']){
   try{const r=await fetch(`specs/${name}.json`,{cache:'no-store'});if(!r.ok)continue;const spec=await r.json();
    ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:spec.title}),el('div',{className:'m',textContent:meta(spec)})),el('div',{className:'rowf'},el('a',{className:'btn sm',href:'index.html?spec='+name,textContent:'3D 열기'}))));}catch(e){}}
 }

@@ -276,3 +276,27 @@ test('일자·ㄱ자 구성: 측면벽이 없거나 한쪽만 있어도 계산�
   const t = load('seocho'); t.led = t.led.filter(l => l.id !== 'front'); t.quote = t.quote.filter(q => q.key !== 'front');
   assert.match(validate(t).join(), /back/);
 });
+
+test('곡면(원형) 벽: 반지름과 열·단으로 수량·치수·금액을 계산하고, 반원을 넘으면 거절한다', () => {
+  const s = load('round');
+  let d = derive(s);
+  assert.equal(d.dims.corner, 'round');
+  assert.deepEqual(d.dims.sides, { left: false, right: false });
+  assert.equal(d.count.wall, 120); assert.equal(d.cabinets, 120 + 50);
+  near(d.dims.TH, 2.5); near(d.dims.RR, 4); near(d.dims.LH, 3);
+  near(d.dims.SX, 4 * Math.sin(1.25)); near(d.dims.C45, 4 * (1 - Math.cos(1.25)));
+  near(2 * d.dims.HD, 3); // 깊이: 원호 2.74m와 바닥 2.5m보다 큰 기본 3m
+  near(d.perimeter, 2 * d.dims.SL + 10);
+  assert.equal(d.total, 120 * 600000 + 50 * 900000 + 9000000 + 15000000);
+  assert.match(d.notes.join(), /반지름 4,000mm, 전개 길이 10,000mm\(143°\)/);
+  // 반원: 전개 길이 = π × 반지름. 깊이가 반지름과 같아진다
+  const w = s.led.find(l => l.id === 'wall'); w.cols = 12; w.radius_mm = 6000 / Math.PI;
+  d = derive(s); near(d.dims.SX, d.dims.RR, 1e-6); near(d.dims.C45, d.dims.RR, 1e-6);
+  w.cols = 13;
+  assert.match(validate(s).join(), /반원\(180°\)까지/);
+  delete w.radius_mm;
+  assert.match(validate(s).join(), /radius_mm/);
+  // 곡면 벽과 일반 벽을 함께 쓸 수 없다
+  const t = load('seocho'); t.led.push({ id: 'arc', kind: 'wall_arc', cabinet_mm: [500, 500], cols: 4, rows: 2, radius_mm: 3000 });
+  assert.match(validate(t).join(), /중 하나로/);
+});

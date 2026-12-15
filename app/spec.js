@@ -2,6 +2,7 @@
 // 다루는 공간: 오픈면이 앞에 있는 ㄷ자 LED 볼륨(뒤벽 + 좌·우 측면) + 천장 + 바닥.
 //  - 벽을 캐비닛 수로 적는 형식: kind "wall" 뒤벽(back) 필수, 측면(left·right)은 선택 → 일자·ㄱ자·ㄷ자. 뒤벽 양 끝 45° 코너 캐비닛 선택(ㄷ자만)
 //  - 벽을 크기로 적는 형식: kind "wall_run" 1개(볼륨 폭·깊이·높이), 코너는 곡면(flex_arc) 선택
+//  - 곡면(원형) 벽: kind "wall_arc" 1개. 반지름 radius_mm인 원호를 따라 캐비닛 cols열을 세운다(반원까지). 측면벽·코너 없음
 //  - 천장: "ceiling_strips"(띠 반복) 또는 "ceiling_blocks"(블록 중심 좌표)
 //  - 바닥: 캐비닛 수(cols·rows) 또는 크기(size_mm)
 
@@ -25,9 +26,9 @@ export function validate(spec) {
   const led = Array.isArray(spec.led) ? spec.led : [];
   const ids = new Set();
   for (const l of led) { need(l.id && !ids.has(l.id), `LED 면 id가 없거나 중복됩니다: ${l.id}`); ids.add(l.id); }
-  const walls = led.filter(l => l.kind === 'wall'), run = led.filter(l => l.kind === 'wall_run');
+  const walls = led.filter(l => l.kind === 'wall'), run = led.filter(l => l.kind === 'wall_run'), arcs = led.filter(l => l.kind === 'wall_arc');
   const ceil = led.filter(l => l.kind === 'ceiling_strips' || l.kind === 'ceiling_blocks'), floor = led.filter(l => l.kind === 'floor');
-  need(run.length + (walls.length ? 1 : 0) === 1, '벽은 wall(back 필수, left·right 선택) 또는 wall_run 1개 중 하나로 적어야 합니다');
+  need(run.length + arcs.length + (walls.length ? 1 : 0) === 1, '벽은 wall(back 필수, left·right 선택), wall_run 1개, wall_arc 1개 중 하나로 적어야 합니다');
   need(ceil.length <= 1 && floor.length <= 1, '천장과 바닥은 각각 하나까지입니다');
   if (walls.length) {
     const by = Object.fromEntries(walls.map(l => [l.wall, l]));
@@ -47,6 +48,11 @@ export function validate(spec) {
       need(!cc || sides.length === 2, '45° 코너는 좌·우 측면벽이 모두 있을 때만 쓸 수 있습니다');
       for (const l of sides) need(l.cabinet_mm[0] === back.cabinet_mm[0] && l.cabinet_mm[1] === back.cabinet_mm[1], `${l.id}: 캐비닛 규격이 뒤벽과 같아야 합니다`);
     }
+  }
+  for (const a of arcs) {
+    const ok = pair(a.cabinet_mm) && posInt(a.cols) && posInt(a.rows) && pos(a.radius_mm);
+    need(ok, `${a.id}: cabinet_mm, cols, rows, radius_mm(반지름)가 필요합니다`);
+    if (ok) need(a.cols * a.cabinet_mm[0] <= Math.PI * a.radius_mm + 1e-6, `${a.id}: 곡면 벽은 반원(180°)까지입니다. 전개 길이 ${mm(a.cols * a.cabinet_mm[0])}mm에는 반지름이 ${mm(Math.ceil(a.cols * a.cabinet_mm[0] / Math.PI))}mm 이상이어야 합니다`);
   }
   for (const r of run) {
     need(pair(r.volume_mm) && pos(r.height_mm), `${r.id}: volume_mm [폭, 깊이], height_mm가 필요합니다`);
@@ -109,12 +115,12 @@ export function derive(spec) {
   const errors = validate(spec);
   if (errors.length) throw new Error('장면 스펙 오류: ' + errors.join(' / '));
   const R = spec.room, led = spec.led;
-  const run = led.find(l => l.kind === 'wall_run');
+  const run = led.find(l => l.kind === 'wall_run'), arc = led.find(l => l.kind === 'wall_arc');
   const wall = Object.fromEntries(led.filter(l => l.kind === 'wall').map(l => [l.wall, l]));
   const ceil = led.find(l => l.kind === 'ceiling_strips' || l.kind === 'ceiling_blocks');
   const floor = led.find(l => l.kind === 'floor');
   const count = {}, role = {}, seg = {}, notes = [];
-  let CW, CH, CNW, C45, FLAT, SL, LH, LY, corner, frontSpread, cabinets = null;
+  let CW, CH, CNW, C45, FLAT, SL, LH, LY, corner, frontSpread, cabinets = null, RR = 0, TH = 0, halfChord = 0;
   const sides = { left: true, right: true };
 
   // ----- 벽 (길이 단위 m) -----
@@ -130,6 +136,20 @@ export function derive(spec) {
     frontSpread = vw;
     notes.push(`벽 LED: 볼륨 폭 ${mm(vw)} × 깊이 ${mm(vd)}mm, 높이 ${mm(run.height_mm)}mm(바닥에서 ${mm(run.bottom_mm || 0)}mm 위). 직선부 ${mm(SL * 1000)} + ${mm(FLAT * 1000)} + ${mm(SL * 1000)}mm.`);
     if (r) notes.push(`코너: 플렉시블 곡면 LED 2곳, 반지름 ${mm(r)}mm, 곡면 길이 각 ${mm(CNW * 1000)}mm.`);
+  } else if (arc) {
+    // 곡면 벽: 원호의 가장 깊은 점이 뒤(z = -HD), 양 끝이 앞쪽으로 휘어 나온다
+    const [cw, ch] = arc.cabinet_mm, L = arc.cols * cw, r = arc.radius_mm;
+    TH = L / r; RR = r / 1000; CW = cw / 1000; CH = ch / 1000;
+    LH = arc.rows * CH; LY = (arc.bottom_mm || 0) / 1000;
+    const sag = r * (1 - Math.cos(TH / 2)) / 1000; // 원호가 차지하는 깊이
+    halfChord = RR * Math.sin(TH / 2);
+    const fd = floor ? (floor.cabinet_mm ? floor.rows * floor.cabinet_mm[1] : floor.size_mm[1]) / 1000 : 0;
+    C45 = sag; CNW = 0; FLAT = L / 1000; SL = Math.max(fd, 3, sag) - sag;
+    sides.left = sides.right = false; corner = 'round';
+    Object.assign(seg, { front: arc.id, corner: arc.id });
+    role[arc.id] = 'front'; count[arc.id] = arc.cols * arc.rows;
+    frontSpread = 2 * halfChord * 1000;
+    notes.push(`곡면 벽 LED ${arc.cols}×${arc.rows} = ${count[arc.id]}개: 반지름 ${mm(r)}mm, 전개 길이 ${mm(L)}mm(${Math.round(TH * 180 / Math.PI)}°), 양 끝 사이 폭 ${mm(frontSpread)}mm, 깊이 ${mm(sag * 1000)}mm, 높이 ${mm(LH * 1000)}mm.`);
   } else {
     const { back, left, right } = wall, cc = back.corner ? back.corner.cols || 1 : 0;
     const [cw, ch] = back.cabinet_mm;
@@ -150,7 +170,7 @@ export function derive(spec) {
     else if (side) notes.push(`${left ? '좌' : '우'}측면 LED ${side.cols}×${side.rows} = ${count[side.id]}개: 깊이 ${mm(SL * 1000)} × 높이 ${mm(LH * 1000)}mm. 반대쪽은 열려 있는 ㄱ자 구성.`);
     else notes.push(`측면 LED가 없는 일자 구성입니다. 장비 배치 기준 깊이는 ${mm(SL * 1000)}mm로 두었습니다.`);
   }
-  const SX = FLAT / 2 + C45, HD = (C45 + SL) / 2, perimeter = 2 * SL + 2 * CNW + FLAT;
+  const SX = arc ? halfChord : FLAT / 2 + C45, HD = (C45 + SL) / 2, perimeter = 2 * SL + 2 * CNW + FLAT;
 
   // ----- 천장: 직사각형 목록 -----
   const C = { key: null, rects: [], y: 0, cab: [CH, CW] };
@@ -189,14 +209,14 @@ export function derive(spec) {
 
   if (!run) {
     cabinets = Object.values(count).reduce((a, b) => a + b, 0);
-    const b = wall.back, head = [`벽 ${b.cabinet_mm[0]}×${b.cabinet_mm[1]}mm(${b.type || 'LED'} P${b.pitch_mm})`];
+    const b = wall.back || arc, head = [`벽 ${b.cabinet_mm[0]}×${b.cabinet_mm[1]}mm(${b.type || 'LED'} P${b.pitch_mm})`];
     if (floor && floor.cabinet_mm) head.push(`바닥 ${floor.cabinet_mm[0]}×${floor.cabinet_mm[1]}mm(${floor.type || 'LED'} P${floor.pitch_mm})`);
     notes.unshift(`캐비닛: ${head.join(', ')}. 총 ${cabinets}개.`);
   }
   notes.push(`벽 영상은 전개 길이 ${perimeter.toFixed(1)}m 기준 좌표로 이어 붙여 모서리와 코너에서 끊기지 않게 송출합니다.`);
   notes.push(`층고 ${mm(R.height_mm)}mm, 스튜디오 폭 ${mm(R.width_mm)}mm, 오픈면 앞 촬영 공간 깊이 ${mm(R.lobby_depth_mm ?? 3100)}mm` + (R.source === 'assumed' ? '는 시뮬레이션용 가정값입니다.' : '.'));
 
-  const dims = { CW, CH, CNW, C45, FLAT, SL, LH, LY, SX, HD, corner, sides,
+  const dims = { CW, CH, CNW, C45, FLAT, SL, LH, LY, SX, HD, corner, sides, RR, TH,
     W: R.width_mm / 1000, H: R.height_mm / 1000, LOB: (R.lobby_depth_mm ?? 3100) / 1000, BACK: (R.back_gap_mm ?? 600) / 1000 };
 
   // ----- 견적 행 -----
@@ -204,6 +224,7 @@ export function derive(spec) {
   const sizeText = l => {
     const head = `${l.type || 'LED'} P${l.pitch_mm} · ${l.cabinet_mm[0]}×${l.cabinet_mm[1]}`;
     if (l.kind === 'ceiling_strips') return `${head} · ${l.cols}×${l.rows} × ${l.strips}줄`;
+    if (l.kind === 'wall_arc') return `${head} · ${l.cols}×${l.rows} · 곡면 R${mm(l.radius_mm)}`;
     return `${head} · ${l.cols}×${l.rows}${l.corner ? ' (45° 코너 포함)' : ''}`;
   };
   const keyOf = {};
