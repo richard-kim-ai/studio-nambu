@@ -253,3 +253,26 @@ test('찾은 격자를 견적 품목과 맞춘다 (회전된 도면, 45° 코너
   // 수량이 맞는 격자가 없으면 맞추지 않는다
   assert.deepEqual(matchFaces(findGrids(parseDXF(text)), [{ face: 'floor', qty: 100, cabinet_mm: [500, 500] }]), {});
 });
+
+test('일자·ㄱ자 구성: 측면벽이 없거나 한쪽만 있어도 계산된다', () => {
+  const s = load('seocho');
+  const f = s.led.find(l => l.id === 'front'); delete f.corner; f.cols = 9;
+  // ㄱ자: 우측면 제거
+  s.led = s.led.filter(l => l.id !== 'right'); s.quote = s.quote.filter(q => q.key !== 'right');
+  let d = derive(s);
+  assert.deepEqual(d.dims.sides, { left: true, right: false });
+  assert.equal(d.keys.right, undefined); assert.equal(d.cabinets, 45 + 35 + 56 + 117); near(d.dims.SL, 4.48);
+  assert.match(d.notes.join(), /ㄱ자/);
+  // 일자: 좌측면도 제거 → 깊이는 바닥 LED 깊이(4.5m)
+  s.led = s.led.filter(l => l.id !== 'left'); s.quote = s.quote.filter(q => q.key !== 'left');
+  d = derive(s);
+  assert.deepEqual(d.dims.sides, { left: false, right: false });
+  assert.equal(d.cabinets, 45 + 56 + 117); near(d.dims.SL, 4.5);
+  assert.equal(d.total, 284027850 - 110 * 624000 - 2 * 35 * 624000 + 100 * 624000);
+  // 45° 코너는 ㄷ자에서만
+  f.corner = { type: 'cabinet_45', cols: 1 };
+  assert.match(validate(s).join(), /45° 코너/);
+  // 뒤벽은 꼭 있어야 한다
+  const t = load('seocho'); t.led = t.led.filter(l => l.id !== 'front'); t.quote = t.quote.filter(q => q.key !== 'front');
+  assert.match(validate(t).join(), /back/);
+});
