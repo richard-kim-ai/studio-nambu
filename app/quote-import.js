@@ -175,6 +175,9 @@ export function buildSpec(input) {
     if (f === 'front' && g.corner) l.corner = { type: 'cabinet_45', cols: 1 };
     led.push(l);
   }
+  // 곡면(원형) 벽: 측면벽과 45° 코너가 없는 전면만 원호로 세울 수 있다
+  const fr = led.find(l => l.id === 'front');
+  if (fr && led.length === 1 && !fr.corner && grids.front.radius_mm > 0) { fr.kind = 'wall_arc'; delete fr.wall; fr.radius_mm = grids.front.radius_mm; }
   const ceil = one('ceil'), floor = one('floor');
   if (ceil && grids.ceil) {
     const g = grids.ceil, front = led.find(l => l.id === 'front');
