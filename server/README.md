@@ -13,6 +13,7 @@
 | `POST /api/shares` `{spec, hide_prices?}` | 현장 사양으로 고객 링크를 만듭니다. 기본 7일, 금액은 기본 숨김 |
 | `GET /api/shares` | 내 링크 목록(상태, 만료일, 조회 수) |
 | `DELETE /api/shares/<id>` | 링크 닫기(본인 것만) |
+| `POST /api/shares/<id>/extend` | 기간 연장. 한 번에 `SHARE_DAYS`일, 링크마다 `MAX_EXTENDS`(3)번, `EXTEND_PLANS`에 든 요금제만(베타 기간에는 `beta` 포함, 판매 때 `paid`만 남기면 유료 전용). 기간이 지난 링크는 지금부터 다시 열립니다 |
 | `GET /api/shares/<id>` | 고객 조회. 로그인 없이 열리고, 닫혔거나 기간이 지나면 410 |
 | `GET /v/<id>` | 고객에게 보내는 주소. 뷰어(`/index.html?share=<id>`)로 이동 |
 
@@ -20,6 +21,7 @@
 - 금액을 숨긴 링크는 서버가 단가와 금액을 지운 사양만 내려보냅니다. 원본 파일 이름(`source`)은 항상 뺍니다.
 - 링크 id는 128비트 난수입니다. 뷰어 주소는 검색 엔진 제외(`X-Robots-Tag: noindex`)와 `Referrer-Policy: no-referrer`를 붙입니다.
 - 다른 출처 요청은 `ALLOWED_ORIGINS`(기본 `app://sim`, 데스크톱 앱)에만 허용합니다.
+- 매일 03:00(한국 시간) 예약 실행으로 지난 로그인 기록과 세션, 닫히거나 기간이 지난 지 `KEEP_DAYS`(30)일이 넘은 링크를 현장 사양과 함께 지웁니다.
 
 ## 로컬에서 실행
 
@@ -45,4 +47,3 @@ npm test                           # 로컬 D1에 대고 API 검사 8건
 
 - 메일 발송은 Resend API 형식으로 작성했지만 실제 키로 보내 보지 않았습니다.
 - 구독·결제, 링크 기간 연장(유료), AI 판독 대행
-- 만료된 링크와 오래된 로그인 토큰 정리(예약 작업)

@@ -47,7 +47,7 @@ ul.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 
  <section id="shareBox" hidden>
   <h2>고객 공유 링크</h2>
-  <p class="sub" style="margin:0 0 10px">현장을 고객이 로그인 없이 3D로 볼 수 있는 주소로 만듭니다. 주소는 7일 뒤 닫히고, 금액은 따로 켜지 않으면 보이지 않습니다.</p>
+  <p class="sub" style="margin:0 0 10px">현장을 고객이 로그인 없이 3D로 볼 수 있는 주소로 만듭니다. 주소는 7일 뒤 닫히고(연장 가능), 금액은 따로 켜지 않으면 보이지 않습니다. 닫히거나 기간이 지난 링크는 30일 뒤 목록에서 지워집니다.</p>
   <div class="rowf" id="serverRow" hidden>
    <input id="server" type="url" inputmode="url" autocomplete="url" placeholder="서버 주소 (예: https://sim.example.com)" aria-label="서버 주소" style="flex:1 1 240px;min-height:42px;padding:0 12px;border-radius:9px;border:1px solid #2a303a;background:#0d1014;color:inherit;font:inherit">
    <button class="btn" id="serverBtn">연결</button>
@@ -87,10 +87,13 @@ async function drawShare(){
  try{const {shares}=await api('GET','/shares');
   for(const s of shares){const st={open:'열림',expired:'기간 지남',closed:'닫음'}[s.status];
    const row=el('div',{className:'rowf'});
+   const ext=el('button',{className:'btn sm',textContent:s.status==='expired'?'다시 열기 (7일)':'7일 연장'});ext.setAttribute('aria-label',`${s.title} 공유 링크 ${s.status==='expired'?'다시 열기':'7일 연장'}`);
+   ext.addEventListener('click',async()=>{ext.disabled=true;try{const r=await api('POST','/shares/'+s.id+'/extend');ssay(`'${s.title}' 링크를 ${day(r.expires_at)}까지로 연장했습니다`);drawShare();}catch(e){ssay(e.message,1);ext.disabled=false;}});
+   if(s.status==='expired')row.append(ext);
    if(s.status==='open'){const cp=el('button',{className:'btn sm',textContent:'주소 복사'});cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(s.url);ssay('주소를 복사했습니다');}catch(e){ssay(s.url);}});
     const cl=el('button',{className:'btn sm',textContent:'닫기'});cl.setAttribute('aria-label',`${s.title} 공유 링크 닫기`);cl.addEventListener('click',async()=>{try{await api('DELETE','/shares/'+s.id);ssay(`'${s.title}' 링크를 닫았습니다`);drawShare();}catch(e){ssay(e.message,1);}});
-    row.append(el('a',{className:'btn sm',href:s.url,target:'_blank',rel:'noopener',textContent:'열기'}),cp,cl);}
-   ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:s.title}),el('div',{className:'m',textContent:`${st} · ${day(s.expires_at)}까지 · 조회 ${s.views}회 · 금액 ${s.hide_prices?'숨김':'보임'}`})),row));}
+    row.append(el('a',{className:'btn sm',href:s.url,target:'_blank',rel:'noopener',textContent:'열기'}),cp,ext,cl);}
+   ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:s.title}),el('div',{className:'m',textContent:`${st} · ${day(s.expires_at)}까지 · 조회 ${s.views}회 · 금액 ${s.hide_prices?'숨김':'보임'}${s.extended?` · 연장 ${s.extended}번`:''}`})),row));}
   if(!shares.length)ul.append(el('li',{className:'empty',textContent:'아직 만든 링크가 없습니다. 내 현장의 "고객 링크 만들기"를 누르세요.'}));
  }catch(e){ssay(e.message,1);}
 }

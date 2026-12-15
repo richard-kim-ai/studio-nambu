@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPlatformProxy } from 'wrangler';
-import worker, { publicSpec } from '../src/index.js';
+import worker, { publicSpec, cleanup } from '../src/index.js';
 
 const here = new URL('..', import.meta.url).pathname;
 const seocho = JSON.parse(readFileSync(new URL('../../app/specs/seocho.json', import.meta.url), 'utf8'));
@@ -149,4 +149,55 @@ test('앱 로그인: 메일 링크를 연 브라우저가 아니라 요청한 �
   // 확인 뒤 10분이 지나면 받을 수 없다
   await env.DB.prepare('UPDATE login_tokens SET used_at = used_at - 601 WHERE poll_hash IS NOT NULL AND claimed_at IS NULL').run();
   assert.equal((await call('POST', '/api/auth/poll', { body: { poll: html.data.poll } })).status, 400);
+});
+
+test('링크 연장: 본인 것만, 정해진 횟수까지, 기간이 지난 링크는 다시 열린다', async () => {
+  const { session } = await login('extend@example.com'), other = await login('extend2@example.com');
+  const made = await call('POST', '/api/shares', { session, body: { spec: seocho } }), id = made.data.id;
+  assert.equal((await call('POST', `/api/shares/${id}/extend`)).status, 401);
+  assert.equal((await call('POST', `/api/shares/${id}/extend`, { session: other.session })).status, 404);
+  const e1 = await call('POST', `/api/shares/${id}/extend`, { session });
+  assert.equal(e1.status, 200); assert.equal(e1.data.expires_at, made.data.expires_at + 7 * 86400); assert.equal(e1.data.extended, 1);
+  // 기간이 지난 링크: 지금부터 7일로 다시 열린다
+  const t = Math.floor(Date.now() / 1000);
+  await env.DB.prepare('UPDATE shares SET expires_at = ? WHERE id = ?').bind(t - 100, id).run();
+  assert.equal((await call('GET', `/api/shares/${id}`)).status, 410);
+  const e2 = await call('POST', `/api/shares/${id}/extend`, { session });
+  assert.equal(e2.status, 200); assert.ok(Math.abs(e2.data.expires_at - (t + 7 * 86400)) < 5);
+  assert.equal((await call('GET', `/api/shares/${id}`)).status, 200);
+  const list = (await call('GET', '/api/shares', { session })).data.shares[0];
+  assert.equal(list.status, 'open'); assert.equal(list.extended, 2);
+  assert.equal((await call('POST', `/api/shares/${id}/extend`, { session })).status, 200);
+  const e4 = await call('POST', `/api/shares/${id}/extend`, { session });
+  assert.equal(e4.status, 409); assert.match(e4.data.error, /3번까지/);
+  // 닫은 링크는 연장할 수 없다
+  const b = await call('POST', '/api/shares', { session, body: { spec: seocho } });
+  await call('DELETE', `/api/shares/${b.data.id}`, { session });
+  assert.equal((await call('POST', `/api/shares/${b.data.id}/extend`, { session })).status, 409);
+  // 연장이 허용되지 않은 요금제
+  await env.DB.prepare("UPDATE accounts SET plan = 'free' WHERE email = 'extend2@example.com'").run();
+  const c = await call('POST', '/api/shares', { session: other.session, body: { spec: seocho } });
+  assert.equal((await call('POST', `/api/shares/${c.data.id}/extend`, { session: other.session })).status, 402);
+});
+
+test('예약 정리: 오래된 로그인 기록, 지난 세션, 30일 넘게 지난 링크만 지운다', async () => {
+  const { session } = await login('clean@example.com');
+  const keepOpen = (await call('POST', '/api/shares', { session, body: { spec: seocho } })).data.id;
+  const recent = (await call('POST', '/api/shares', { session, body: { spec: seocho } })).data.id;
+  const old = (await call('POST', '/api/shares', { session, body: { spec: seocho } })).data.id;
+  const oldClosed = (await call('POST', '/api/shares', { session, body: { spec: seocho } })).data.id;
+  const t = Math.floor(Date.now() / 1000), d = 86400;
+  await env.DB.prepare('UPDATE shares SET expires_at = ? WHERE id = ?').bind(t - 5 * d, recent).run();
+  await env.DB.prepare('UPDATE shares SET expires_at = ? WHERE id = ?').bind(t - 31 * d, old).run();
+  await env.DB.prepare('UPDATE shares SET revoked_at = ? WHERE id = ?').bind(t - 31 * d, oldClosed).run();
+  await env.DB.prepare("INSERT INTO login_tokens (hash, email, expires_at, created_at) VALUES ('old-token', 'x@example.com', ?, ?)").bind(t - 2 * d, t - 2 * d).run();
+  await env.DB.prepare("INSERT INTO sessions (hash, account_id, expires_at, created_at) SELECT 'old-session', id, ?, ? FROM accounts WHERE email = 'clean@example.com'").bind(t - 10, t - 40 * d).run();
+  const r = await cleanup(env);
+  assert.ok(r.login_tokens >= 1 && r.sessions >= 1 && r.shares >= 2);
+  const left = (await env.DB.prepare('SELECT id FROM shares WHERE id IN (?, ?, ?, ?)').bind(keepOpen, recent, old, oldClosed).all()).results.map(x => x.id).sort();
+  assert.deepEqual(left, [keepOpen, recent].sort());
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM login_tokens WHERE hash = 'old-token'").first()).n, 0);
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE hash = 'old-session'").first()).n, 0);
+  assert.equal((await call('GET', '/api/me', { session })).status, 200); // 쓰는 세션은 그대로
+  let job; await worker.scheduled({}, env, { waitUntil: p => { job = p; } }); await job; // 예약 실행도 같은 정리를 부른다
 });
