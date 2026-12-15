@@ -1,0 +1,33 @@
+{
+  "name": "led-sim-desktop",
+  "productName": "LED 3D 시뮬 견적",
+  "version": "0.1.0",
+  "description": "LED 볼륨 3D 시뮬레이션·견적 데스크톱 앱 (Windows · macOS)",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "node smoke.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "kr.nextstages.ledsim",
+    "files": ["main.js", "package.json"],
+    "extraResources": [
+      { "from": "../app", "to": "app", "filter": ["**/*", "!test/**", "!README.md"] },
+      { "from": "node_modules/three", "to": "vendor/three", "filter": ["build/three.module.js", "examples/jsm/**", "LICENSE"] }
+    ],
+    "win": { "target": ["nsis"] },
+    "mac": { "target": ["dmg"], "category": "public.app-category.business" },
+    "linux": { "target": ["AppImage"], "category": "Office" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
