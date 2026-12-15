@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LED 볼륨 3D 시뮬레이션 · 현장 목록</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 3D 화면과 같은 먹색 바탕 + 금빛 포인트. 시작 화면: 새 현장 · 내 현장 목록 · 예시 현장 */
+:root{color-scheme:dark;--bg:#0a0c0f;--pn:#12151a;--ln:#232831;--ink:#ece8df;--mu:#9b978e;--ac:#d9ab5c;--ac2:#47dccb;--bad:#ff8a7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mu);margin:0 0 22px;font-size:14px}
+h2{font-size:14px;font-weight:500;color:var(--mu);margin:30px 0 10px}
+button,a.btn{font:inherit;color:inherit;text-decoration:none}
+.btn{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border-radius:9px;background:#1a1e25;border:1px solid #2a303a;cursor:pointer}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#1a1307;font-weight:700}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.warn{border-color:var(--bad);color:var(--bad)}
+.btn:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset:2px}
+.rowf{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+ul.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.card .t{font-weight:700;font-size:16px}
+.card .m{color:var(--mu);font-size:13px;font-variant-numeric:tabular-nums}
+.empty{color:var(--mu);font-size:14px;border:1px dashed var(--ln);border-radius:12px;padding:18px 16px}
+.msg{font-size:14px;margin:10px 0 0;min-height:1.4em}.msg.bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+ <h1>LED 볼륨 3D 시뮬레이션</h1>
+ <p class="sub">견적서와 도면으로 현장을 만들고, 3D로 확인하며 금액을 조정합니다.</p>
+ <div class="rowf">
+  <a class="btn pri" href="new.html">새 현장 만들기</a>
+  <button class="btn" id="imp">사양 파일 열기 (.json)</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+ </div>
+ <p class="msg" id="msg" role="status"></p>
+
+ <h2>내 현장 <span id="cnt"></span></h2>
+ <ul class="list" id="mine"></ul>
+ <p class="sub" style="margin-top:10px">내 현장은 이 브라우저에만 저장됩니다. 다른 컴퓨터로 옮기려면 사양 파일로 내보내세요.</p>
+
+ <h2>예시 현장</h2>
+ <ul class="list" id="samples"></ul>
+</main>
+<script type="module">
+import {validate,derive} from './spec.js';
+const $=s=>document.querySelector(s),fmt=n=>Number(n).toLocaleString('ko-KR'),PRE='sim-spec:';
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e;};
+const say=(t,bad)=>{$('#msg').textContent=t;$('#msg').className='msg'+(bad?' bad':'');};
+const meta=spec=>{try{const d=derive(spec);return`${d.cabinets?`LED 캐비닛 ${fmt(d.cabinets)}개 · `:''}합계 ${fmt(d.total)}원 (VAT ${spec.vat==='included'?'포함':'별도'})`;}catch(e){return'사양에 오류가 있어 열 수 없습니다';}};
+
+function drawMine(){
+ const ul=$('#mine');ul.replaceChildren();const keys=[];
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(PRE))keys.push(k);}
+ const items=keys.map(k=>{try{return{k,name:k.slice(PRE.length),spec:JSON.parse(localStorage.getItem(k))};}catch(e){return null;}}).filter(Boolean)
+  .sort((a,b)=>(b.spec.saved_at||'').localeCompare(a.spec.saved_at||'')||b.name.localeCompare(a.name));
+ $('#cnt').textContent=items.length?`(${items.length})`:'';
+ if(!items.length){ul.append(el('li',{className:'empty',textContent:'아직 만든 현장이 없습니다. 새 현장 만들기에서 견적서를 넣어 시작하세요.'}));return;}
+ for(const it of items){
+  const open=el('a',{className:'btn sm pri',href:'index.html?local='+encodeURIComponent(it.name),textContent:'3D 열기'});
+  const exp=el('button',{className:'btn sm',textContent:'내보내기'});
+  exp.addEventListener('click',()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(it.spec,null,2)],{type:'application/json'})),download:it.name+'.json'});a.click();URL.revokeObjectURL(a.href);});
+  // 삭제는 한 번 더 눌러야 실행된다
+  const del=el('button',{className:'btn sm',textContent:'삭제'});let armed=0;
+  del.addEventListener('click',()=>{if(!armed){armed=1;del.textContent='한 번 더 누르면 삭제';del.classList.add('warn');setTimeout(()=>{armed=0;del.textContent='삭제';del.classList.remove('warn');},4000);return;}
+   localStorage.removeItem(it.k);for(const s of['saved','draft'])localStorage.removeItem(`sim-prices-${it.spec.project||it.name}-`+s);say(`'${it.spec.title||it.name}' 현장을 삭제했습니다`);drawMine();});
+  ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:it.spec.title||it.name}),el('div',{className:'m',textContent:meta(it.spec)+(it.spec.saved_at?` · ${it.spec.saved_at.slice(0,10)}`:'')})),el('div',{className:'rowf'},open,exp,del)));}
+}
+async function drawSamples(){
+ const ul=$('#samples');
+ for(const name of['seocho','nambu']){
+  try{const r=await fetch(`specs/${name}.json`,{cache:'no-store'});if(!r.ok)continue;const spec=await r.json();
+   ul.append(el('li',{className:'card'},el('div',{},el('div',{className:'t',textContent:spec.title}),el('div',{className:'m',textContent:meta(spec)})),el('div',{className:'rowf'},el('a',{className:'btn sm',href:'index.html?spec='+name,textContent:'3D 열기'}))));}catch(e){}}
+}
+$('#imp').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const spec=JSON.parse(await f.text()),errs=validate(spec);
+  if(errs.length){say('사양 파일에 오류가 있습니다: '+errs.slice(0,3).join(' / '),true);return;}
+  derive(spec);
+  const name=String(spec.project||f.name.replace(/\.json$/i,'')).replace(/[^\w가-힣-]/g,'-').slice(0,60)||'site';
+  spec.project=name;spec.saved_at=new Date().toISOString();
+  localStorage.setItem(PRE+name,JSON.stringify(spec));say(`'${spec.title||name}' 현장을 불러왔습니다`);drawMine();}
+ catch(err){say('사양 파일을 읽지 못했습니다: '+(err.message||err),true);}});
+drawMine();drawSamples();
+</script>
+</body>
+</html>

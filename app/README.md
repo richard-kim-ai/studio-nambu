@@ -2,7 +2,7 @@
 
 장면 스펙(JSON) 하나로 3D 시뮬레이션과 견적 패널을 만드는 엔진입니다. 손으로 만든 `seocho/` 페이지의 치수·수량·금액 상수를 스펙 입력으로 바꾼 것입니다.
 
-- 열기: `app/?spec=seocho`, `app/?spec=nambu` (`app/specs/<이름>.json`을 읽음). 로컬에서는 `python3 -m http.server` 후 `http://localhost:8000/app/?spec=seocho`
+- 시작: `app/home.html` (현장 목록). 3D 화면은 `app/?spec=seocho`, `app/?spec=nambu`처럼 직접 열 수도 있습니다(`app/specs/<이름>.json`을 읽음). 로컬에서는 `python3 -m http.server` 후 `http://localhost:8000/app/home.html`
 - 새 현장: `app/new.html`에서 견적 엑셀을 넣고 확인하면 3D가 열립니다. 3단계에서 도면(DXF)을 넣으면 열·단, 천장 띠 간격, 45° 코너 여부를 도면에서 채웁니다. 벡터 PDF 도면은 `python3 tools/pdf_to_dxf.py 도면.pdf`로 DXF로 바꿔 넣습니다(PDF 직접 읽기와 이미지·DWG 판독은 이후 작업). 공간 크기와 천장 설치 높이는 아직 가정값입니다.
 - 검사: `node --test app/test/spec.test.mjs`
 
@@ -14,6 +14,7 @@
 | `catalog.js` | 장비 사전: 장비별 이름·단위·기본 수량과, 수량만으로 자리를 정하는 자동 배치 규칙(`autoPlace`) |
 | `quote-import.js` | 견적서 읽기: `.xlsx`(외부 라이브러리 없이 직접 읽음)·붙여넣기·CSV → 품목, LED 면, 캐비닛 규격, 부가세 표기 인식(`extractQuote`), 수량에서 열×단 추정(`suggestGrid`), 스펙 초안 생성(`buildSpec`) |
 | `plan-import.js` | 도면 읽기: DXF(LINE·LWPOLYLINE·POLYLINE·INSERT)에서 캐비닛 격자 찾기(`findGrids`, 선으로만 그린 칸과 띠 반복 포함), 견적 품목과 맞추기(`matchFaces`: 회전된 도면, 45° 코너, 좌·우 한 쌍, 천장 띠 간격) |
+| `home.html` | 시작 화면: 새 현장 만들기, 내 현장 목록(3D 열기·사양 파일 내보내기·삭제), 사양 파일 열기, 예시 현장(서초·남부) |
 | `new.html` | 새 현장 만들기(확인·수정 화면): 견적서 넣기 → 품목 확인 → LED 치수 확인 → 3D 열기 또는 사양 파일 저장. 스펙은 브라우저 저장소에 두고 `index.html?local=<이름>`으로 엽니다 |
 | `specs/seocho.json` | 서초 스튜디오 장면 스펙 (도면 6종 + 서초스튜디오 LED 견적서 2026-12-14) |
 | `specs/nambu.json` | 스튜디오 남부 장면 스펙 (손으로 만든 남부 시뮬레이터의 치수·금액) |

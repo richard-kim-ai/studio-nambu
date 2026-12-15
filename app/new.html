@@ -43,6 +43,7 @@ label.f{display:grid;gap:3px;font-size:13px;color:var(--mu)}
 </head>
 <body>
 <main>
+ <a href="home.html" style="display:inline-block;color:var(--mu);font-size:13px;margin-bottom:8px">← 현장 목록</a>
  <h1>새 현장 만들기</h1>
  <p class="sub">견적서를 넣으면 품목과 LED 면을 자동으로 읽습니다. 읽은 내용과 치수를 확인한 뒤 3D 시뮬레이션을 엽니다.</p>
 
@@ -171,7 +172,7 @@ $('#plan').addEventListener('change',async e=>{if(!Q)return;const out=[],done=ne
  catch(err){say('#msg3',['도면을 읽지 못했습니다: '+(err.message||err)],'bad');}});
 $('#readPaste').addEventListener('click',()=>{const t=$('#paste').value;if(!t.trim()){say('#msg1',['붙여 넣은 내용이 없습니다'],'bad');return;}$('#sheet').hidden=true;load(parseTable(t),'붙여넣기');});
 $('#open').addEventListener('click',()=>{if(!SPEC)return;
- try{localStorage.setItem('sim-spec:'+SPEC.project,JSON.stringify(SPEC));location.href='index.html?local='+encodeURIComponent(SPEC.project);}
+ try{SPEC.saved_at=new Date().toISOString();localStorage.setItem('sim-spec:'+SPEC.project,JSON.stringify(SPEC));location.href='index.html?local='+encodeURIComponent(SPEC.project);}
  catch(e){say('#msg4',['이 브라우저에 저장하지 못했습니다. 사양 파일로 저장해 주세요'],'bad');}});
 $('#save').addEventListener('click',()=>{if(!SPEC)return;const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(SPEC,null,2)],{type:'application/json'})),download:SPEC.project+'.json'});a.click();URL.revokeObjectURL(a.href);});
 </script>
